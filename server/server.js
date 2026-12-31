@@ -369,7 +369,24 @@ function getSettings() {
     screenOnMinutes: Number(saved.screenOnMinutes || 1),
     screenOffMinutes: Number(saved.screenOffMinutes || 15),
     waNumbers: saved.waNumbers || '',
+    webUrl: saved.webUrl ?? null, // null = belum pernah diatur, kosong = sengaja tanpa link
   };
+}
+
+/** Alamat web untuk link di email dan WhatsApp. Hanya alamat utamanya yang disimpan. */
+function cleanWebUrl(value) {
+  if (typeof value !== 'string' || value.length > 200) throw bad('Alamat web tidak valid');
+  if (!value.trim()) return '';
+  let url;
+  try { url = new URL(value.trim()); } catch { throw bad('Alamat web tidak valid. Contoh: https://pondok.example.com'); }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw bad('Alamat web harus diawali https://');
+  return url.origin;
+}
+
+/** Baris link di bawah pesan. Tidak berisi token: yang membuka tetap harus masuk dulu. */
+function webLink(hash) {
+  const { webUrl } = getSettings();
+  return webUrl ? `\n\nCek di web: ${webUrl}/${hash}` : '';
 }
 
 function saveSettings(body) {
@@ -397,6 +414,7 @@ function saveSettings(body) {
   if (![1, 2, 3, 5].includes(screenOnMinutes)) throw bad('Jeda layar menyala harus 1, 2, 3, atau 5 menit');
   if (![15, 30, 60].includes(screenOffMinutes)) throw bad('Jeda layar mati harus 15, 30, atau 60 menit');
   const waNumbers = body.waNumbers === undefined ? old.waNumbers : cleanNumbers(body.waNumbers);
+  const webUrl = body.webUrl === undefined ? old.webUrl : cleanWebUrl(body.webUrl);
   const minutes = body.offlineMinutes;
   if (!Number.isInteger(minutes) || minutes < 20 || minutes > 1440) throw bad('Batas waktu 20-1440 menit');
   if (minutes < screenOffMinutes + 5) {
@@ -405,8 +423,8 @@ function saveSettings(body) {
 
   const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
   for (const [key, value] of Object.entries({ gmail, emailTo, appPassword, offlineMinutes: minutes, historyLimit, keepDays,
-    screenOnMinutes, screenOffMinutes, waNumbers })) {
-    put.run(key, String(value));
+    screenOnMinutes, screenOffMinutes, waNumbers, webUrl })) {
+    if (value !== null) put.run(key, String(value));
   }
   purgeOldHistory();
   return publicSettings();
@@ -484,14 +502,15 @@ async function sendMail(subject, text) {
   }
 }
 
-/** Simpan peringatan (dibaca HP ustadz dan web) lalu kirim email kalau diatur. */
-function raiseAlerts(messages) {
+/** Simpan peringatan (dibaca HP ustadz dan web) lalu kirim email dan WhatsApp kalau diatur. deviceId = link langsung ke HP itu. */
+function raiseAlerts(messages, deviceId) {
   if (!messages.length) return;
   const insert = db.prepare('INSERT INTO alerts (time, message) VALUES (?, ?)');
   for (const message of messages) insert.run(Date.now(), message);
-  sendMail('Peringatan Pengawasan Santri', messages.join('\n\n'))
+  const link = webLink(deviceId ? `#hp-${deviceId}` : '#peringatan');
+  sendMail('Peringatan Pengawasan Santri', messages.join('\n\n') + link)
     .catch((error) => console.error('Email gagal:', error.message));
-  sendWhatsApp('Peringatan Pengawasan Santri\n\n' + messages.join('\n'))
+  sendWhatsApp('Peringatan Pengawasan Santri\n\n' + messages.join('\n') + link)
     .catch((error) => console.error('WhatsApp gagal:', error.message));
 }
 
@@ -505,7 +524,7 @@ function checkOffline() {
   for (const row of rows) db.prepare('UPDATE devices SET offline_alerted = 1 WHERE id = ?').run(row.id);
   raiseAlerts(rows.map((row) =>
     `${row.name}: tidak ada kabar lebih dari ${limit / 60000} menit. `
-    + 'Kemungkinan aplikasi dihapus/dihentikan, HP mati, atau tidak ada internet.'));
+    + 'Kemungkinan aplikasi dihapus/dihentikan, HP mati, atau tidak ada internet.'), rows.length === 1 ? rows[0].id : undefined);
 }
 setInterval(checkOffline, Number(process.env.ALERT_CHECK_MS || 60000)).unref();
 
@@ -523,7 +542,7 @@ function listAlerts(req, url) {
     const { offset, ...info } = pageInfo(total, 10, params.get('page'));
     const alerts = db.prepare(`SELECT id, time, message FROM alerts WHERE ${where} ORDER BY id DESC LIMIT 10 OFFSET ?`)
       .all(like, offset);
-    return { alerts, lastId, ...info };
+    return { alerts, lastId, ...info, keepDays: getSettings().keepDays };
   }
   const after = Number(params.get('after')) || 0;
   const alerts = db.prepare('SELECT id, time, message FROM alerts WHERE id > ? ORDER BY id DESC LIMIT 50').all(after);
@@ -611,7 +630,7 @@ async function receiveIntruder(req, url) {
   db.prepare("INSERT INTO requests (device_id, kind, status, created, file) VALUES (?, 'photo', 'selesai', ?, ?)")
     .run(device.id, created, name);
   logMedia(device.id, `Foto salah sandi (${app})`);
-  raiseAlerts([`${device.name}: sandi salah 2 kali di ${app}. Foto ada di menu Layar.`]);
+  raiseAlerts([`${device.name}: sandi salah 2 kali di ${app}. Foto ada di menu Layar.`], device.id);
   return { ok: true };
 }
 
@@ -682,7 +701,7 @@ function saveReply(device, body) {
     db.prepare('UPDATE devices SET must_reply = NULL WHERE id = ?').run(device.id);
   }
   addStatus(device.id, 'Santri membalas: ' + value.slice(0, 60));
-  raiseAlerts([`${device.name} membalas: ${value}`]);
+  raiseAlerts([`${device.name} membalas: ${value}`], device.id);
   return { ok: true };
 }
 
@@ -691,7 +710,7 @@ function listReplies(deviceId, wanted) {
   const { offset, ...info } = pageInfo(total, 10, wanted);
   const replies = db.prepare('SELECT id, text, time FROM replies WHERE device_id = ? ORDER BY id DESC LIMIT 10 OFFSET ?')
     .all(deviceId, offset);
-  return { replies, total, ...info, must: mustOf(findDevice(deviceId)) };
+  return { replies, total, ...info, keepDays: getSettings().keepDays, must: mustOf(findDevice(deviceId)) };
 }
 
 async function receiveVoice(req, deviceId, options) {
@@ -966,6 +985,16 @@ function findDevice(id) {
   return row;
 }
 
+/** Hal di HP santri yang membuat pengawasan kurang lengkap. HP mengirim kodenya. */
+const PROBLEMS = {
+  lokasi: 'lokasi mati atau tidak diizinkan',
+  baterai: 'baterai dibatasi, laporan bisa terlambat',
+  notifikasi: 'notifikasi dimatikan',
+  dns: 'DNS pribadi menyala, blokir situs bisa terlewati',
+  popup: 'layar kunci ditahan HP (izin pop-up latar belakang mati)',
+};
+const problemsOf = (info) => (info ? JSON.parse(info).problems : undefined);
+
 /** Keterangan HP: merek, model, dll. Yang tidak dikenal dibuang. */
 function cleanInfo(value) {
   if (!isObject(value)) return null;
@@ -974,6 +1003,7 @@ function cleanInfo(value) {
     if (typeof value[key] === 'string') info[key] = value[key].trim().slice(0, 60);
   }
   if (Number.isInteger(value.battery) && value.battery >= 0 && value.battery <= 100) info.battery = value.battery;
+  if (Array.isArray(value.problems)) info.problems = Object.keys(PROBLEMS).filter((code) => value.problems.includes(code));
   return JSON.stringify(info);
 }
 const cleanHwid = (value) => (/^[a-f0-9]{64}$/.test(value || '') ? value : null);
@@ -1017,6 +1047,7 @@ function summary(row) {
     className: row.class_name,
     owner: row.owner,
     info: row.info ? JSON.parse(row.info) : null,
+    problems: (problemsOf(row.info) || []).map((code) => PROBLEMS[code]),
     code: row.hwid ? row.hwid.slice(0, 8).toUpperCase() : null,
     created: row.created,
     lastSeen: row.last_seen,
@@ -1046,7 +1077,7 @@ function savePause(device, body) {
   if (!(device.paused_until > now)) {
     const span = forever ? 'sampai diaktifkan lagi' : `selama ${Math.ceil(body.paused / 60000)} menit`;
     addStatus(device.id, `Dinonaktifkan sementara (${span})`);
-    raiseAlerts([`${device.name}: pengawasan DINONAKTIFKAN SEMENTARA ${span}.`]);
+    raiseAlerts([`${device.name}: pengawasan DINONAKTIFKAN SEMENTARA ${span}.`], device.id);
   }
   const { screenOnMinutes, screenOffMinutes } = getSettings();
   return { serverTime: now, rules: JSON.parse(device.rules), request: null, locate: false,
@@ -1134,8 +1165,12 @@ function saveReport(device, body) {
   if (device.vpn === 1 && body.vpn !== true && JSON.parse(device.rules).vpnEnabled) {
     messages.push(`${device.name}: VPN pencatat situs mati.`);
   }
+  // Hanya masalah yang baru muncul, supaya tidak berulang tiap laporan.
+  const before = problemsOf(device.info);
+  const after = before && problemsOf(cleanInfo(body.info));
+  if (after) for (const code of after) if (!before.includes(code)) messages.push(`${device.name}: ${PROBLEMS[code]}.`);
   trimHistory(device.id, getSettings().historyLimit);
-  raiseAlerts(messages);
+  raiseAlerts(messages, device.id);
   cleanMedia();
   const request = db.prepare("SELECT id, kind FROM requests WHERE device_id = ? AND status = 'menunggu'").get(device.id);
   const { screenOnMinutes, screenOffMinutes } = getSettings();
@@ -1269,7 +1304,7 @@ async function sendWhatsApp(message) {
 async function waTest() {
   if (wa.status !== 'tersambung') throw bad('WhatsApp belum tersambung');
   if (!getSettings().waNumbers) throw bad('Isi dulu nomor penerima, lalu Simpan');
-  const sent = await sendWhatsApp('Percobaan Pengawasan Santri. Kalau pesan ini sampai, notifikasi WhatsApp sudah benar.');
+  const sent = await sendWhatsApp('Percobaan Pengawasan Santri. Kalau pesan ini sampai, notifikasi WhatsApp sudah benar.' + webLink(''));
   if (!sent) throw bad('Gagal mengirim');
   return { sent };
 }
@@ -1340,6 +1375,14 @@ function webApp() {
   /** Kotak pembungkus berjudul yang selalu terbuka. */
   const group = (title, color, ...children) => el('section', { className: 'panel fixed ' + color },
     el('h2', { className: color }, title), el('div', { className: 'inner' }, children));
+  /** Kotak kecil di dalam bagian: satu untuk filter, satu untuk tombol, jadi barisnya terpisah. */
+  const tools = (label, kind, ...children) => el('div', { className: 'tools ' + kind },
+    el('span', { className: 'tools-name' }, label), children);
+  const filters = (...children) => tools('Cari & filter', 'filter', ...children);
+  const actions = (...children) => tools('Tombol', 'act', el('div', { className: 'line' }, children));
+  /** Yang perlu dibenahi di HP santri, misalnya lokasi dimatikan. */
+  const problemText = (d) => (d.online && d.problems.length
+    ? el('span', { className: 'small problem' }, el('b', {}, 'Perlu dibenahi: '), d.problems.join('; ')) : null);
   const no = (number) => el('b', { className: 'no' }, String(number));
   /** Nomor urut yang berlanjut antar halaman (10 per halaman). */
   const numberAt = (page, index) => no((page - 1) * 10 + index + 1);
@@ -1400,7 +1443,7 @@ function webApp() {
   /** Kartu bayangan berkilau, selama data belum ada. */
   const skeletons = (count = 3) => Array.from({ length: count }, () => el('div', { className: 'skeleton' }, el('i'), el('i'), el('i')));
   const loadingBox = (...children) => {
-    const box = el('div', { className: 'rows' }, children);
+    const box = el('div', { className: 'rows loading' }, children);
     box.setAttribute('role', 'status');
     box.setAttribute('aria-label', 'Memuat');
     return box;
@@ -1419,13 +1462,16 @@ function webApp() {
     const bottom = el('div');
     const list = el('div', { className: 'rows' });
     const bar = el('div', { className: 'loadbar' });
-    const node = el('div', { className: 'paged' }, bar, top, list, bottom);
+    const note = el('p', { className: 'keep', hidden: true });
+    const node = el('div', { className: 'paged' }, bar, note, top, list, bottom);
     let ready = false;
     const busy = () => node.classList.add('busy');
     list.replaceChildren(loadingBox(...skeletons()));
     return {
       node,
       busy,
+      /** Keterangan kapan isi daftar ini dihapus otomatis, di atas nomor halaman. */
+      keep(text) { note.textContent = text; note.hidden = !text; },
       failed() {
         node.classList.remove('busy');
         if (!ready) list.replaceChildren(empty('Belum bisa memuat data.'));
@@ -1599,7 +1645,7 @@ function webApp() {
         if (info.needed) data.code = code.value.trim();
         token = (await api('POST', info.needed ? '/api/setup' : '/api/login', data)).token;
         sessionStorage.setItem('token', token);
-        showList();
+        openHome();
       } catch (e) {
         submit.disabled = false;
         submit.replaceChildren(label);
@@ -1628,7 +1674,7 @@ function webApp() {
         }, 'purple')),
       group('Ringkasan', 'yellow', stats,
         button([icon('map'), 'Lihat semua letak HP di peta'], () => showAllPhones(), 'blue wide gap')),
-      group('HP santri', 'blue', search, list.node));
+      group('HP santri', 'blue', filters(search), list.node));
 
     async function load() {
       const mineTicket = ++ticket;
@@ -1649,6 +1695,7 @@ function webApp() {
           el('span', { className: 'title-row spread' }, numberAt(data.page, i), el('strong', {}, d.name), badge(d)),
           d.owner ? el('span', {}, 'Santri: ', el('b', {}, d.owner)) : null,
           phoneText(d) ? el('span', { className: 'small' }, phoneText(d)) : null,
+          problemText(d),
           d.className ? el('span', { className: 'badge tiny info' }, d.className) : null,
           el('span', { className: 'small' }, d.online && d.currentApp ? 'Sedang membuka: ' + d.currentApp : 'Ketuk untuk mengatur'))),
         data.stats.total ? 'Tidak ada HP yang cocok.' : 'Belum ada HP. Sambungkan dari menu ustadz di HP santri.',
@@ -1694,9 +1741,8 @@ function webApp() {
     root.replaceChildren(
       button([icon('back'), 'Daftar HP'], () => showList(), 'purple'),
       el('header', {}, mascot(), el('h1', {}, 'Peringatan')),
-      group('Semua peringatan', 'yellow', search,
-        el('div', { className: 'actions gap-top' }, button('Centang semua', picks.toggleAll, 'purple'),
-          button('Hapus SEMUA', () => remove(true), 'pink')),
+      group('Semua peringatan', 'yellow', filters(search),
+        actions(button('Centang semua', picks.toggleAll, 'purple'), button('Hapus SEMUA', () => remove(true), 'pink')),
         list.node),
       picks.button);
 
@@ -1707,6 +1753,7 @@ function webApp() {
         page = data.page;
         knownAlert = data.lastId;
         const boxes = picks.show(data.alerts.map((a) => a.id));
+        list.keep('Dihapus otomatis setelah ' + data.keepDays + ' hari.');
         list.show(data.page, data.pages, data.alerts.map((a, i) => el('div', { className: 'row start' },
           numberAt(data.page, i), boxes[i], el('span', { className: 'grow' }, el('small', {}, time(a.time)), a.message))), 'Belum ada peringatan.',
         (n) => { page = n; load(); });
@@ -1736,6 +1783,7 @@ function webApp() {
       placeholder: saved.hasPassword ? 'Tersimpan. Kosongkan kalau tidak diganti' : '16 huruf dari Google' });
     const emailTo = el('input', { type: 'email', value: saved.emailTo, placeholder: 'Kosong = sama dengan Gmail di atas' });
     const minutes = el('input', { type: 'number', min: 20, max: 1440, value: saved.offlineMinutes });
+    const webUrl = el('input', { type: 'url', value: saved.webUrl ?? location.origin, placeholder: 'https://pondok.example.com' });
     const limit = el('input', { type: 'number', min: 100, max: 20000, value: saved.historyLimit });
     const choose = (values, current, unit = ' menit') => {
       const select = el('select', {}, values.map((v) => el('option', { value: v }, v + unit)));
@@ -1748,7 +1796,8 @@ function webApp() {
     const numbers = el('textarea', { rows: 3, value: saved.waNumbers.split(',').filter(Boolean).join('\n'),
       placeholder: '081234567890\n628987654321' });
 
-    async function save(andTest) {
+    /** test: 'email' atau 'wa' = kirim percobaan setelah tersimpan. */
+    async function save(test) {
       const days = Number(keep.value);
       if (days < saved.keepDays && !await popup({ title: 'Hapus data lama?', ok: 'Ya, hapus',
         message: 'Riwayat, lokasi, peringatan, dan balasan yang lebih dari ' + days
@@ -1757,14 +1806,20 @@ function webApp() {
         await api('PUT', '/api/settings', { gmail: gmail.value, appPassword: appPassword.value,
           emailTo: emailTo.value, offlineMinutes: Number(minutes.value), historyLimit: Number(limit.value), keepDays: days,
           screenOnMinutes: Number(onMinutes.value), screenOffMinutes: Number(offMinutes.value),
-          waNumbers: numbers.value });
+          waNumbers: numbers.value, webUrl: webUrl.value });
         saved.keepDays = days;
-        if (andTest) {
-          toast('Mengirim email percobaan...', 'info', 'settings');
-          await api('POST', '/api/settings/test');
-        }
         appPassword.value = '';
-        toast(andTest ? 'Email percobaan terkirim. Cek kotak masuk dan folder Spam.' : 'Tersimpan.', 'good', 'settings');
+        if (!test) {
+          toast('Tersimpan.', 'good', 'settings');
+          return;
+        }
+        toast('Tersimpan. Mengirim percobaan...', 'info', 'settings');
+        try {
+          await api('POST', test === 'wa' ? '/api/wa/test' : '/api/settings/test');
+          toast(test === 'wa' ? 'WhatsApp percobaan terkirim.' : 'Email percobaan terkirim. Cek kotak masuk dan folder Spam.', 'good', 'settings');
+        } catch (e) {
+          toast('Tersimpan, tetapi percobaan gagal: ' + e.message, 'bad', 'settings');
+        }
       } catch (e) {
         toast(e.message, 'bad', 'settings');
       }
@@ -1773,28 +1828,32 @@ function webApp() {
     root.replaceChildren(
       button([icon('back'), 'Daftar HP'], () => showList(), 'purple'),
       el('header', {}, mascot(), el('h1', {}, 'Pengaturan')),
-      panel('Batas waktu', 'yellow', field('Anggap bermasalah kalau tidak ada kabar (menit)', minutes)),
-      panel('Jeda kirim data (untuk semua HP)', 'green', field('Saat layar menyala', onMinutes),
-        field('Saat layar mati', offMinutes),
-        el('p', { className: 'small' }, 'Berlaku setelah HP melapor sekali lagi. Makin lama makin hemat baterai, '
-          + 'tetapi aturan, pesan, dan permintaan juga makin lama sampai. Saat layar mati Android bisa menunda lebih lama.')),
-      panel('Hapus data lama otomatis', 'orange', field('Simpan data selama', keep),
-        field('Maksimal catatan riwayat per HP (yang paling lama dibuang)', limit),
-        el('p', { className: 'small' }, 'Berlaku untuk riwayat, lokasi, peringatan, dan balasan. '
-          + 'Screenshot, video, dan foto selalu dihapus setelah 24 jam.')),
-      panel('Email (opsional)', 'blue',
-        el('p', { className: 'small' }, 'Pakai "Sandi aplikasi" Google, BUKAN password Gmail biasa. Buat di '
-          + 'myaccount.google.com/apppasswords (Verifikasi 2 Langkah harus aktif). Kosongkan Gmail untuk mematikan email.'),
-        field('Gmail pengirim', gmail),
-        field('Sandi aplikasi', appPassword),
-        field('Email tujuan (opsional)', emailTo)),
-      whatsappPanel(numbers, () => save(false)),
-      el('div', { className: 'actions' }, button('Simpan', () => save(false), 'green'),
-        button('Simpan & coba email', () => save(true), 'blue')),
+      group('Pengaturan umum', 'blue',
+        panel('Batas waktu', 'yellow', field('Anggap bermasalah kalau tidak ada kabar (menit)', minutes)),
+        panel('Jeda kirim data (untuk semua HP)', 'green', field('Saat layar menyala', onMinutes),
+          field('Saat layar mati', offMinutes),
+          el('p', { className: 'small' }, 'Berlaku setelah HP melapor sekali lagi. Makin lama makin hemat baterai, '
+            + 'tetapi aturan, pesan, dan permintaan juga makin lama sampai. Saat layar mati Android bisa menunda lebih lama.')),
+        panel('Hapus data lama otomatis', 'orange', field('Simpan data selama', keep),
+          field('Maksimal catatan riwayat per HP (yang paling lama dibuang)', limit),
+          el('p', { className: 'small' }, 'Berlaku untuk riwayat, lokasi, peringatan, dan balasan. '
+            + 'Screenshot, video, dan foto selalu dihapus setelah 24 jam.')),
+        panel('Email (opsional)', 'blue',
+          el('p', { className: 'small' }, 'Pakai "Sandi aplikasi" Google, BUKAN password Gmail biasa. Buat di '
+            + 'myaccount.google.com/apppasswords (Verifikasi 2 Langkah harus aktif). Kosongkan Gmail untuk mematikan email.'),
+          field('Gmail pengirim', gmail),
+          field('Sandi aplikasi', appPassword),
+          field('Email tujuan (opsional)', emailTo)),
+        panel('Link web di pesan', 'purple', field('Alamat web', webUrl),
+          el('p', { className: 'small' }, 'Ditautkan di setiap pesan email dan WhatsApp, supaya bisa langsung dicek. '
+            + 'Yang membuka tetap harus masuk dulu. Kosongkan kalau tidak mau memakai link.')),
+        whatsappPanel(numbers),
+        actions(button('Simpan', () => save(), 'green'), button('Simpan & coba email', () => save('email'), 'blue'),
+          button('Simpan & coba WA', () => save('wa'), 'yellow'))),
       passwordPanel());
   }
 
-  function whatsappPanel(numbers, save) {
+  function whatsappPanel(numbers) {
     const mine = view;
     const own = el('input', { inputMode: 'tel', placeholder: 'Nomor WhatsApp pengirim, contoh 0812...' });
     const state = el('p', {});
@@ -1825,19 +1884,15 @@ function webApp() {
       el('p', { className: 'small' }, 'Memakai Baileys, bukan layanan resmi WhatsApp: nomor pengirim BISA diblokir WhatsApp. '
         + 'Sebaiknya pakai nomor khusus, bukan nomor pribadi.'),
       field('Nomor penerima peringatan (satu per baris, maksimal 10)', numbers),
-      button('Simpan nomor', save, 'purple wide gap'),
       state, code,
       field('Tautkan nomor pengirim', own),
       link,
       el('p', { className: 'small' }, 'Di HP pengirim: WhatsApp > Perangkat tertaut > Tautkan perangkat > '
         + 'Tautkan dengan nomor telepon, lalu ketik kodenya.'),
-      el('div', { className: 'actions' },
-        button('Kirim percobaan', () => api('POST', '/api/wa/test').then(
-          () => toast('Pesan percobaan terkirim.', 'good', 'wa'), fail), 'yellow'),
-        button('Putuskan WhatsApp', async () => {
+      button('Putuskan WhatsApp', async () => {
           if (!await popup({ title: 'Putuskan WhatsApp?', message: 'Peringatan tidak lagi dikirim ke WhatsApp.' })) return;
           api('POST', '/api/wa/logout').then(load, fail);
-        }, 'pink')));
+        }, 'pink wide'));
   }
 
   function passwordPanel() {
@@ -1903,6 +1958,7 @@ function webApp() {
         el('div', { className: 'title-row' }, el('h1', {}, device.name), badge(device)),
         device.owner ? el('p', {}, 'Santri: ', el('b', {}, device.owner)) : null,
         phoneText(device) ? el('p', { className: 'small' }, phoneText(device)) : null,
+        problemText(device),
         device.currentApp ? el('p', { className: 'small' }, 'Terakhir membuka: ' + device.currentApp) : null),
       el('div', { className: 'tabs' }, rulesTab, historyTab, liveTab, otherTab),
       body);
@@ -2238,6 +2294,7 @@ function webApp() {
       try {
         const data = await api('GET', base + '/replies?page=' + page);
         page = data.page;
+        list.keep('Dihapus otomatis setelah ' + data.keepDays + ' hari.');
         mustBox.replaceChildren(...(data.must ? [
           el('p', {}, el('b', {}, 'HP terkunci, menunggu balasan: '), data.must.text),
           button('Buka kunci tanpa balasan', () => api('DELETE', base + '/must').then(() => {
@@ -2266,7 +2323,7 @@ function webApp() {
         button('Bunyikan bel', () => send({ kind: 'bell' }), 'yellow wide gap'),
         field('Teks yang akan dibacakan', input),
         button('Kirim sebagai suara', () => (input.value.trim() ? send({ kind: 'text', text: input.value.trim() })
-          : toast('Tulis pesannya dulu', 'bad', 'message')), 'blue wide gap'),
+          : toast('Tulis pesannya dulu', 'bad', 'message')), 'blue wide'),
         record, player, sendVoice),
       panel('Balasan santri', 'blue', mustBox, list.node));
     return { node, load };
@@ -2385,6 +2442,7 @@ function webApp() {
       try {
         const data = await api('GET', base + '/requests?page=' + page);
         if (mine !== view) return;
+        list.keep('Dihapus otomatis setelah 24 jam.');
         page = data.page;
         list.show(data.page, data.pages, data.requests.map((r, i) => el('div', { className: 'row' },
           numberAt(data.page, i),
@@ -2415,9 +2473,8 @@ function webApp() {
         button('Perbarui lokasi sekarang', locate, 'green wide'), trackButton),
       panel('Layar', 'blue',
         el('p', { className: 'small' }, 'Santri harus mengizinkan (screenshot bisa diizinkan untuk selanjutnya, dan bisa dicabut santri). '
-          + 'Video 15 detik tanpa suara. Foto salah sandi juga muncul di sini. File terhapus setelah 24 jam.'),
-        el('div', { className: 'actions' }, button('Minta screenshot', () => ask('shot'), 'green'),
-          button('Minta video', () => ask('video'), 'pink')),
+          + 'Video 15 detik tanpa suara. Foto salah sandi juga muncul di sini.'),
+        actions(button('Minta screenshot', () => ask('shot'), 'green'), button('Minta video', () => ask('video'), 'pink')),
         list.node),
       viewer, messages.node);
   }
@@ -2472,6 +2529,8 @@ function webApp() {
       page = data.page;
       info.textContent = data.total + ' catatan';
       const boxes = picks.show(data.items.map((i) => i.id));
+      list.keep('Dihapus otomatis setelah ' + data.keepDays + ' hari, atau kalau sudah lebih dari '
+        + data.historyLimit.toLocaleString('id-ID') + ' catatan.');
       list.show(data.page, data.pages, data.items.map((i, n) => el('div', { className: 'row start' },
         numberAt(data.page, n),
         boxes[n],
@@ -2488,11 +2547,11 @@ function webApp() {
     load();
 
     return el('div', {},
-      panel('Riwayat, cari & filter', 'yellow', el('div', { className: 'compact' }, search,
-        el('div', { className: 'two' }, field('Dari tanggal', from), field('Sampai tanggal', to)),
-        el('div', { className: 'two' }, kind, button('Reset filter', () => { search.value = from.value = to.value = kind.value = ''; filter(); }, 'purple mini')),
-        el('div', { className: 'two' }, button('Centang semua di halaman ini', picks.toggleAll, 'purple mini'),
-          button('Hapus SEMUA riwayat', () => removeHistory(true), 'pink mini'))),
+      panel('Riwayat, cari & filter', 'yellow', el('div', { className: 'compact' },
+        filters(search, el('div', { className: 'two' }, field('Dari tanggal', from), field('Sampai tanggal', to)), kind),
+        actions(button('Reset filter', () => { search.value = from.value = to.value = kind.value = ''; filter(); }, 'purple mini'),
+          button('Centang semua', picks.toggleAll, 'purple mini'),
+          button('Hapus SEMUA', () => removeHistory(true), 'pink mini'))),
         info, list.node),
       picks.button);
   }
@@ -2842,7 +2901,22 @@ function webApp() {
     scrollTimers.set(node, setTimeout(() => node.classList.remove('scrolling'), 800));
   }, { capture: true, passive: true });
 
-  if (token) showList();
+  /** Buka halaman dari link di email atau WhatsApp: #hp-12 atau #peringatan. Selain itu daftar HP. */
+  function openHome() {
+    // Alamat lokal (localhost atau angka IP) tidak bisa dibuka orang lain, jadi tidak dipakai otomatis.
+    if (location.protocol === 'https:' && !/^[0-9.]+$/.test(location.hostname) && location.hostname !== 'localhost') {
+      api('POST', '/api/settings/web-url', { webUrl: location.origin }).catch(() => {});
+    }
+    const hash = location.hash;
+    if (hash) history.replaceState(null, '', location.pathname);
+    const phone = /^#hp-([0-9]{1,12})$/.exec(hash);
+    if (phone) showDevice(Number(phone[1]));
+    else if (hash === '#peringatan') showAlerts();
+    else showList();
+  }
+  window.addEventListener('hashchange', () => { if (token && location.hash) openHome(); });
+
+  if (token) openHome();
   else showLogin();
 }
 
@@ -2903,6 +2977,7 @@ const CSS = `
   .panel.open > h2 { border-bottom: 3px solid var(--ink); border-radius: 15px 15px 0 0; }
   .panel:not(.open):not(.fixed) > .inner { display: none; }
   .panel.fixed > h2 { padding: 12px 16px; border-bottom: 3px solid var(--ink); border-radius: 15px 15px 0 0; }
+  .panel .panel { margin: 0 0 14px; box-shadow: 4px 4px 0 var(--ink); } .panel .panel + .tools { margin-bottom: 0; }
   .panel.fixed .stats { margin-bottom: 12px; } .panel.fixed button.gap { margin-bottom: 0; }
   button.head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 12px 16px;
                 background: none; border: 0; box-shadow: none; font: inherit; text-align: left; border-radius: 15px; }
@@ -2926,6 +3001,15 @@ const CSS = `
   .stat { text-align: center; padding: 8px 4px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); }
   .stat b { display: block; font: 400 2rem 'Lilita One', sans-serif; line-height: 1.1; } .stat span { font-size: 12px; font-weight: 600; }
 
+  .tools { display: grid; gap: 8px; margin: 0 0 12px; padding: 8px 12px 14px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 14px; }
+  .tools.act { background: #f0e6ff; }
+  .tools-name { font-size: 12px; font-weight: 600; opacity: .7; }
+  .tools .line { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+  .tools .line button { width: 100%; }
+  .tools .field { margin: 0; }
+  .keep { margin: 4px 0 0; font-size: 13px; font-weight: 600; text-align: left; }
+  .keep[hidden] { display: none; }
+  .problem { color: #8a1f1f; }
   .rows { display: flex; flex-direction: column; gap: 14px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; background: var(--cream);
          border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
@@ -2950,6 +3034,7 @@ const CSS = `
 
   .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
   button.tab { background: #fff; } button.tab.on { background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--orange); }
+  a, a:hover, .map a { text-decoration: none; }
   .link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #0b3d91; }
   .link svg { width: 17px; height: 17px; }
   .viewer img, .viewer video { display: block; max-width: 100%; max-height: 75vh; margin: 12px auto 0; border: 3px solid var(--ink); border-radius: 12px; }
@@ -3038,6 +3123,7 @@ const CSS = `
   .empty { padding: 18px; text-align: center; font-weight: 600; background: var(--cream); border: 3px dashed var(--ink); border-radius: 18px; }
   .small { font-size: 13px; font-weight: 400; margin: 4px 0; }
 
+  main > button + .loading, main > nav + .loading { margin-top: 20px; } /* sama dengan jarak bagian setelah dimuat */
   .skeleton { position: relative; overflow: hidden; display: grid; gap: 10px; padding: 16px 14px; background: var(--cream);
     border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); }
   .skeleton i { height: 12px; border-radius: 6px; background: #e8d48a; } .skeleton i:nth-child(1) { height: 18px; width: 55%; }
@@ -3186,9 +3272,18 @@ function route(req, url, body) {
     requireUstadz(req);
     return saveSettings(body);
   }
+  if (key === 'POST /api/settings/web-url') {
+    // Diisi otomatis dari alamat yang dipakai admin, hanya kalau belum pernah diatur.
+    requireUstadz(req);
+    const webUrl = cleanWebUrl(body.webUrl);
+    if (webUrl && getSettings().webUrl === null) {
+      db.prepare("INSERT INTO settings (key, value) VALUES ('webUrl', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(webUrl);
+    }
+    return { ok: true };
+  }
   if (key === 'POST /api/settings/test') {
     requireUstadz(req);
-    return sendMail('Percobaan Pengawasan Santri', 'Kalau email ini sampai, notifikasi Gmail sudah benar.')
+    return sendMail('Percobaan Pengawasan Santri', 'Kalau email ini sampai, notifikasi Gmail sudah benar.' + webLink(''))
       .then((sent) => {
         if (!sent) throw bad('Gmail belum diisi');
         return { ok: true };
@@ -3218,7 +3313,8 @@ function route(req, url, body) {
     if (req.method === 'POST' && sub === '/history/delete') return deleteHistory(device.id, body);
     if (req.method === 'GET' && sub === '/history') {
       purgeOldHistory();
-      return queryHistory(device.id, url.searchParams);
+      const { keepDays, historyLimit } = getSettings();
+      return { ...queryHistory(device.id, url.searchParams), keepDays, historyLimit };
     }
     if (req.method === 'PUT' && sub === '/identity') {
       const name = text(body.name, 'nama HP', 60);

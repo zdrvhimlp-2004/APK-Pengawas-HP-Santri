@@ -1,6 +1,7 @@
 package com.pondok.pengawasan.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pondok.pengawasan.R
 import kotlinx.coroutines.delay
@@ -49,6 +52,32 @@ fun Group(title: String, color: Color, content: @Composable ColumnScope.() -> Un
 @Composable
 fun ButtonRow(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+/** Kotak kecil di dalam bagian: satu untuk filter, satu untuk tombol, jadi barisnya terpisah. Sama dengan web. */
+@Composable
+fun ToolBox(title: String, color: Color = Color(0xFFFFFAF0), content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().background(color, shape).border(2.dp, Neo.Ink, shape)
+            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.labelSmall, color = Neo.Ink.copy(alpha = 0.7f))
+        content()
+    }
+}
+
+@Composable
+fun FilterBox(content: @Composable ColumnScope.() -> Unit) = ToolBox("Cari & filter", content = content)
+
+@Composable
+fun ButtonBox(content: @Composable RowScope.() -> Unit) = ToolBox("Tombol", Color(0xFFF0E6FF)) { ButtonRow(content) }
+
+/** Kapan isi daftar dihapus otomatis. Ditaruh di atas nomor halaman, rata kiri. */
+@Composable
+fun KeepNote(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
 }
 
 /** Bagian yang dibuka-tutup dengan mengetuk judulnya. Awalnya tertutup, dan isinya berwarna lebih muda dari judulnya. */

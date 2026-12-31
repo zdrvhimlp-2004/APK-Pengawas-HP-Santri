@@ -74,11 +74,24 @@ fun SantriHomeScreen(protectionOn: Boolean, onUstadzMenu: () -> Unit) {
         Mascot(110.dp, Modifier.align(Alignment.CenterHorizontally))
         Text("HP ini dipantau", style = MaterialTheme.typography.headlineMedium)
         StatusCard(protectionOn)
+        ProblemCard()
+        // Jalan cadangan kalau HP menahan layar balasan yang muncul sendiri.
+        var mustReply by remember { mutableStateOf(store.mustReply != null) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                mustReply = store.mustReply != null
+                delay(1000)
+            }
+        }
+        if (mustReply) Group("Pesan wajib dibalas", Neo.Pink) {
+            Text("Aplikasi lain terkunci sampai kamu membalas pesan ustadz.")
+            NeoButton(onClick = { ReplyActivity.show(context) }, modifier = Modifier.fillMaxWidth()) { Text("Balas sekarang") }
+        }
         val off = store.disabledRemainingMs()
         if (off > 0) Text("Pengawasan dinonaktifkan sementara, ${offText(off)}.")
         if (schedule != null) Text("Sekarang jam terkunci: ${schedule.name}, sampai ${schedule.end}")
         Group("Yang dilihat pondok", Neo.Blue) { Text(
-            "LOKASI HP ini (kalau HP dicari, dikirim tiap 10 detik), merek/model dan baterai HP, nama aplikasi yang dibuka, dan nama situs (bukan link " +
+            "LOKASI HP ini (kalau HP dicari, dikirim tiap 10 detik), merek/model, baterai, dan izin HP yang mati, nama aplikasi yang dibuka, dan nama situs (bukan link " +
                 "lengkap) kalau VPN aktif. Screenshot atau video layar hanya kalau kamu mengizinkan. " +
                 "Kamera depan hanya memotret kalau sandi aplikasi terblokir atau PIN ustadz salah 2 kali (ada peringatan di layarnya). " +
                 "Ketikan dan suara TIDAK direkam. Telepon, SMS, dan panggilan darurat selalu bisa dipakai."
@@ -108,6 +121,22 @@ private fun StatusCard(protectionOn: Boolean) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(16.dp),
         )
+    }
+}
+
+/** Yang juga dilihat ustadz di panel: lokasi mati, baterai dibatasi, dan sejenisnya. */
+@Composable
+private fun ProblemCard() {
+    val context = LocalContext.current
+    var problems by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            problems = PhoneInfo.problems(context)
+            delay(2000)
+        }
+    }
+    if (problems.isNotEmpty()) Group("Perlu dibenahi", Neo.Orange) {
+        problems.forEach { Text("- " + PhoneInfo.PROBLEM_TEXT[it]) }
     }
 }
 
@@ -211,6 +240,7 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
             Text("Kunci & kembali")
         }
         StatusCard(protectionOn)
+        ProblemCard()
 
         val allAllowed = protectionOn && vpnAllowed && batteryFree && locationOk && cameraOk
         Section("Izin aplikasi", if (allAllowed) Neo.Green else Neo.Yellow) {

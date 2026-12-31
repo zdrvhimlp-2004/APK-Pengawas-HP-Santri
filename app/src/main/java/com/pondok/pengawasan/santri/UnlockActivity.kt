@@ -61,14 +61,19 @@ class UnlockActivity : ComponentActivity() {
         read(intent)
     }
 
-    override fun onStart() {
-        super.onStart()
+    // onPause, bukan onStop: onStop bisa terlambat beberapa detik setelah santri pindah aplikasi.
+    override fun onResume() {
+        super.onResume()
         showing = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        showing = false
     }
 
     override fun onStop() {
         super.onStop()
-        showing = false
         if (!isChangingConfigurations) finish()
     }
 

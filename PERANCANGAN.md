@@ -3,7 +3,7 @@
 File ini mencatat **konsep dan alasan di baliknya**. Cara memasang dan memakai ada di [README.md](README.md).
 Kalau sebuah keputusan berubah, ubah juga di sini.
 
-Terakhir diperbarui: 31 Desember 2026 (APK 0.7).
+Terakhir diperbarui: 1 Januari 2027 (APK 0.9.1).
 
 ## 1. Tujuan
 
@@ -56,10 +56,13 @@ HP Santri  --laporan-->  Server  <--lihat dan atur--  Web admin / APK Ustadz
 | Pelacakan langsung | 10 menit dihitung sejak HP menerima perintah. Perintah menunggu paling lama 24 jam |
 | Peta | Satu HP di bagian Lokasi, semua HP di popup. Lokasi ustadz tidak dikirim ke server |
 | Pesan | Bel, teks dibacakan, atau rekaman ustadz. Dibuang kalau tidak diambil dalam 1 jam |
-| Wajib dibalas | Layar balasan menutupi aplikasi lain. Tanpa internet, balasan disimpan dan HP tetap terbuka |
+| Wajib dibalas | Layar balasan menutupi aplikasi lain. Kalau HP menahan layarnya, aplikasi lain dikembalikan ke layar utama dan santri membalas lewat aplikasi ini. Tanpa internet, balasan disimpan dan HP tetap terbuka |
 | Alarm suara | Dibacakan 1-100 kali atau sampai dimatikan, paling lama 30 menit |
 | Nonaktif sementara | Data pantauan berhenti dikirim; HP hanya melapor "masih nonaktif". Ustadz diberi peringatan |
-| Peringatan | HP tidak ada kabar, perlindungan mati, sandi salah 2 kali, dinonaktifkan, atau ada balasan |
+| Peringatan | HP tidak ada kabar, perlindungan mati, sandi salah 2 kali, dinonaktifkan, ada balasan, atau ada izin yang mati |
+| Perlu dibenahi | Kartu HP menyebut lokasi mati, baterai dibatasi, notifikasi mati, DNS pribadi, atau layar kunci ditahan HP. Santri melihat hal yang sama |
+| Blokir Pengaturan | Termasuk aplikasi keamanan bawaan merek HP (Xiaomi, Oppo, Vivo, Samsung, Huawei, Infinix) |
+| Link di email dan WhatsApp | Membuka HP yang bersangkutan setelah masuk. Tidak berisi token |
 | Kelas | Aturan satu HP bisa disalin ke sekelas atau ke semua HP |
 
 ## 5. Konsep tampilan
@@ -73,13 +76,15 @@ Gaya **neo-brutalism**: garis hitam tebal, bayangan keras, warna cerah. Web dan 
 - Putih hanya untuk tab dan kolom isian. Bagian dan tombol selalu berwarna.
 - Isi bagian memakai warna judulnya, tetapi lebih muda.
 - Semua isi berada di dalam kotak berjudul. Daftar dan pencariannya satu kotak yang selalu terbuka; pengaturan memakai bagian yang dibuka-tutup.
+- Di dalam bagian, filter dan tombol punya kotak sendiri-sendiri, jadi barisnya terpisah.
+- Di atas nomor halaman ada keterangan rata kiri kapan isinya dihapus otomatis.
 - Awalnya semua bagian tertutup, dan hanya satu yang bisa terbuka.
 - Tombol kembali di kiri atas. Dua tombol sejenis dipasang berdampingan.
 - Konfirmasi memakai popup sendiri. Menghapus HP, semua riwayat, dan semua peringatan, dan berhenti jadi HP Santri harus mengetik dulu.
 - Daftar bernomor, 10 per halaman, dan halamannya memakai angka.
 - Izin yang sudah diberikan berwarna hijau.
 - Popup peta memakai 95% layar tanpa digulung. Tombol tutup hanya di judul, dan tombol lain bertingkat dari pojok kiri bawah.
-- Link ke luar (misalnya Google Maps) berwarna biru tua dengan simbol rantai.
+- Link ke luar (misalnya Google Maps) berwarna biru tua dengan simbol rantai, tanpa garis bawah.
 - Scrollbar kecil dan hanya terlihat saat digulung.
 - Tampilan APK mengikuti web.
 - Pemberitahuan di web muncul di kanan atas.
@@ -121,12 +126,13 @@ Jangan dibagikan: `data.db`, `kode.txt`, dan folder `media` serta `wa-auth`.
 - "Paksa berhenti" dan hapus aplikasi tidak bisa dicegah. Ustadz hanya mendapat peringatan "tidak ada kabar".
 - HP yang mati, tanpa internet, atau sudah di-reset tidak bisa dilacak.
 - Android bisa menunda laporan saat layar mati, terutama kalau baterai dibatasi.
+- Aplikasi terblokir di layar mengambang atau layar terbagi belum tentu tertutup, dan Mode Aman Android mematikan aplikasi ini.
 - VPN lain atau DNS aman di browser bisa melewati blokir situs.
 
 ## 9. Status
 
 - Server dan panel web: tes otomatis lulus.
-- APK 0.7: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
+- APK 0.9.1: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
 - WhatsApp belum dicoba dengan nomor asli, dan Gmail baru dicoba dengan server tiruan.
 
 Yang perlu dicoba pertama di HP: alarm suara, wajib balas, pelacakan langsung, dan tampilan baru.

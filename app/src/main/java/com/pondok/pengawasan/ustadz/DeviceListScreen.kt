@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.pondok.pengawasan.data.ApiClient
 import com.pondok.pengawasan.data.ApiException
 import com.pondok.pengawasan.data.objects
+import com.pondok.pengawasan.data.strings
+import com.pondok.pengawasan.ui.FilterBox
 import com.pondok.pengawasan.ui.SearchField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -145,7 +147,7 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
         }
         item(key = "hp") {
             Group("HP santri", Neo.Blue) {
-                SearchField(query, "Cari santri, HP, kelas, status") { query = it; page = 1 }
+                FilterBox { SearchField(query, "Cari santri, HP, kelas, status") { query = it; page = 1 } }
                 LoadingBar(loading && data != null)
                 if (data == null) {
                     if (loading) SkeletonCards() else Text("Belum bisa memuat. Dicoba lagi otomatis.")
@@ -212,6 +214,11 @@ fun IdentityText(device: JSONObject) {
         if (info.has("battery")) "baterai ${info.getInt("battery")}%" else "",
     ).filter { it.isNotEmpty() }
     if (parts.isNotEmpty()) Text(parts.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+    val problems = device.optJSONArray("problems").strings()
+    if (device.optBoolean("online") && problems.isNotEmpty()) {
+        Text("Perlu dibenahi: " + problems.joinToString("; "), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 /** Nama HP dengan status kecil di sebelah kanannya. */

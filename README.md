@@ -54,9 +54,11 @@ Aksesibilitas dimatikan, atau VPN mati. Aplikasi yang **dihapus** tidak bisa mel
 lewat "tidak ada kabar". HP mati atau tanpa internet juga memicu peringatan yang sama.
 
 - **Di HP ustadz:** masuk, lalu nyalakan "Notifikasi di HP ini". Dicek tiap 15 menit.
-- **Email (opsional):** di web, tombol **Notifikasi**. Perlu Gmail + *Sandi aplikasi*
+- **Email (opsional):** di web, **Pengaturan > Email**. Perlu Gmail + *Sandi aplikasi*
   (myaccount.google.com/apppasswords, Verifikasi 2 Langkah aktif). Sandi itu disimpan di `data.db`,
   jadi pakai Gmail khusus pondok, jangan Gmail pribadi.
+- **Link di pesan:** email dan WhatsApp memuat link ke HP yang bermasalah. Alamatnya terisi otomatis saat admin membuka
+  web lewat https, atau diisi di Pengaturan > Link web di pesan. Link tidak berisi token, jadi tetap harus masuk dulu.
 - Hosting gratis yang "tidur" saat sepi tidak bisa memeriksa HP, dan sebagian hosting memblokir
   port email 465.
 
@@ -158,7 +160,7 @@ Jeda kirim data (layar menyala 1-5 menit, layar mati 15-60 menit) diatur di Peng
 ## WhatsApp (opsional)
 
 1. Di folder `server`: `npm install` (memasang pustaka Baileys). Tanpa ini server tetap jalan, hanya tanpa WhatsApp.
-2. Web admin > Pengaturan > WhatsApp: isi nomor penerima (boleh lebih dari satu), lalu Simpan.
+2. Web admin > Pengaturan > WhatsApp: isi nomor penerima (boleh lebih dari satu), lalu Simpan di bagian bawah.
 3. Isi nomor pengirim, tekan "Ambil kode tautan", lalu di HP pengirim: WhatsApp > Perangkat tertaut >
    Tautkan perangkat > Tautkan dengan nomor telepon.
 

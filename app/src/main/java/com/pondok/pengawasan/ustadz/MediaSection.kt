@@ -31,6 +31,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.pondok.pengawasan.data.ApiClient
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Neo
+import com.pondok.pengawasan.ui.ButtonBox
+import com.pondok.pengawasan.ui.KeepNote
+import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.Section
 import com.pondok.pengawasan.ui.NeoButton
 import com.pondok.pengawasan.ui.LoadingBar
@@ -88,11 +91,9 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Section("Layar", Neo.Blue) {
         Text("Santri harus mengizinkan. Video 15 detik tanpa suara. Foto salah sandi juga muncul di sini.")
-        NeoButton(onClick = { ask("shot") }, color = Neo.Green, modifier = Modifier.fillMaxWidth()) {
-            Text("Minta screenshot")
-        }
-        NeoButton(onClick = { ask("video") }, color = Neo.Pink, modifier = Modifier.fillMaxWidth()) {
-            Text("Minta video")
+        ButtonBox {
+            NeoButton(compact = true, onClick = { ask("shot") }, color = Neo.Green, modifier = Modifier.weight(1f)) { Text("Screenshot") }
+            NeoButton(compact = true, onClick = { ask("video") }, color = Neo.Pink, modifier = Modifier.weight(1f)) { Text("Video") }
         }
         if (message.isNotEmpty()) Text(message)
 
@@ -127,26 +128,25 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
             if (loading) SkeletonCards() else Text("Belum bisa memuat. Dicoba lagi otomatis.")
         }
         val pager = @Composable { if (data != null) Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
+        if (data != null) KeepNote("Dihapus otomatis setelah 24 jam.")
         pager()
         data?.getJSONArray("requests")?.objects().orEmpty().forEachIndexed { index, item ->
             val id = item.getLong("id")
-            NeoButton(color = Neo.Pink, modifier = Modifier.toEnd(), onClick = { deleting = id }) {
-                Text("Hapus " + formatTime(item.getLong("created")))
-            }
             val video = item.getString("kind") == "video"
             val label = when (item.getString("kind")) {
                 "video" -> "Video"
                 "photo" -> "Foto salah sandi"
                 else -> "Screenshot"
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            NeoCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     "${(page - 1) * 10 + index + 1}. ${formatTime(item.getLong("created"))}  $label: " +
                         STATUS[item.getString("status")],
-                    Modifier.weight(1f),
                 )
+                Row(Modifier.toEnd(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.getString("status") == "selesai") {
-                    NeoButton(color = Neo.Blue, onClick = {
+                    NeoButton(compact = true, color = Neo.Blue, onClick = {
                         scope.launch {
                             shown = null
                             opening = true
@@ -160,6 +160,11 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
                         }
                     }) { Text("Lihat") }
                 }
+                NeoButton(compact = true, color = Neo.Pink, onClick = { deleting = id }) {
+                    Text(if (item.getString("status") == "menunggu") "Batalkan" else "Hapus")
+                }
+                }
+            }
             }
         }
         pager()

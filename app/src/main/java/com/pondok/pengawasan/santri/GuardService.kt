@@ -54,10 +54,13 @@ class GuardService : Service() {
             return START_NOT_STICKY
         }
         val notification = BlockerService.notification(this)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(BlockerService.NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(BlockerService.NOTIF_ID, notification)
+        // Android 12+ bisa menolak kalau dihidupkan lagi dari latar belakang: jangan sampai aplikasinya mati.
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(BlockerService.NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(BlockerService.NOTIF_ID, notification)
+            }
         }
         handler.removeCallbacks(tick)
         handler.post(tick)

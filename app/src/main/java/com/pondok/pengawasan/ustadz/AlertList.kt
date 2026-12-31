@@ -26,7 +26,9 @@ import com.pondok.pengawasan.ui.NeoButton
 import com.pondok.pengawasan.ui.LoadingBar
 import com.pondok.pengawasan.ui.SkeletonCards
 import com.pondok.pengawasan.ui.Group
-import com.pondok.pengawasan.ui.ButtonRow
+import com.pondok.pengawasan.ui.ButtonBox
+import com.pondok.pengawasan.ui.FilterBox
+import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.NeoDialog
 import com.pondok.pengawasan.ui.Pager
@@ -89,7 +91,7 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
     }
 
     Group("Semua peringatan", Neo.Yellow) {
-        SearchField(query, "Cari peringatan") { query = it; page = 1 }
+        FilterBox { SearchField(query, "Cari peringatan") { query = it; page = 1 } }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
         LoadingBar(loading && result != null)
         if (loading && result == null) SkeletonCards()
@@ -98,7 +100,7 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
         val alerts = data.getJSONArray("alerts").objects()
         val ids = alerts.map { it.getLong("id") }.toSet()
         if (ids.isNotEmpty()) {
-            ButtonRow {
+            ButtonBox {
                 NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Purple, onClick = {
                     picked = if (picked.containsAll(ids)) picked - ids else picked + ids
                 }) { Text("Centang semua") }
@@ -107,6 +109,7 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
                 }
             }
         }
+        KeepNote("Dihapus otomatis setelah ${data.optInt("keepDays", 30)} hari.")
         pager()
         if (alerts.isEmpty()) Text("Belum ada peringatan.")
         alerts.forEachIndexed { index, it ->

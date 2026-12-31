@@ -202,6 +202,11 @@ class RulesStore(context: Context) {
         prefs.edit().remove("pending_reply").apply()
     }
 
+    /** Layar kunci/balasan pernah ditahan HP dan belum pernah berhasil muncul lagi. */
+    var popupHeld: Boolean
+        get() = prefs.getBoolean("popup_held", false)
+        set(value) { if (value != popupHeld) prefs.edit().putBoolean("popup_held", value).apply() }
+
     /** Hash daftar aplikasi yang terakhir dikirim, supaya tidak dikirim berulang-ulang. */
     var sentAppsHash: Int
         get() = prefs.getInt("apps_hash", 0)

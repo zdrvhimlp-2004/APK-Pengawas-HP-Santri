@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pondok.pengawasan.R
@@ -156,7 +155,7 @@ fun NeoButton(
                 .border(3.dp, Neo.Ink, shape)
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
                 .defaultMinSize(minWidth = 40.dp, minHeight = if (compact) 40.dp else 48.dp)
-                .padding(horizontal = if (compact) 10.dp else 18.dp, vertical = if (compact) 4.dp else 10.dp),
+                .padding(horizontal = if (compact) 6.dp else 18.dp, vertical = if (compact) 4.dp else 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -219,7 +218,7 @@ fun NeoLink(text: String, modifier: Modifier = Modifier, boxed: Boolean = false,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_link), null, Modifier.padding(end = 6.dp).size(18.dp), tint = Neo.Link)
-        Text(text, color = Neo.Link, style = MaterialTheme.typography.labelLarge, textDecoration = TextDecoration.Underline)
+        Text(text, color = Neo.Link, style = MaterialTheme.typography.labelLarge)
     }
 }
 

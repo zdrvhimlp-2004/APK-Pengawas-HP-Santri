@@ -23,7 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import com.pondok.pengawasan.ui.ButtonRow
+import com.pondok.pengawasan.ui.FilterBox
+import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.Section
+import com.pondok.pengawasan.ui.ToolBox
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,20 +142,20 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
             )
             onDispose { onFloating(null) }
         }
-        CompactSearch(query, "Cari aplikasi atau situs...") {
-            query = it
-            page = 1
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
-                pickDate(context, from, false) { from = it; page = 1 }
-            }) { Text(from?.label() ?: "Dari tanggal") }
-            NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
-                pickDate(context, to, true) { to = it; page = 1 }
-            }) { Text(to?.label() ?: "Sampai tanggal") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
+        FilterBox {
+            CompactSearch(query, "Cari aplikasi atau situs...") {
+                query = it
+                page = 1
+            }
+            ButtonRow {
+                NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
+                    pickDate(context, from, false) { from = it; page = 1 }
+                }) { Text(from?.label() ?: "Dari tanggal") }
+                NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
+                    pickDate(context, to, true) { to = it; page = 1 }
+                }) { Text(to?.label() ?: "Sampai tanggal") }
+            }
+            Box(Modifier.fillMaxWidth()) {
                 NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.fillMaxWidth(), onClick = { chooseType = true }) {
                     Text(TYPES[type] ?: "Semua jenis")
                 }
@@ -164,13 +169,24 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
                     }
                 }
             }
-            NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
+        }
+        val ids = result?.getJSONArray("items")?.objects().orEmpty().map { it.getLong("id") }.toSet()
+        ToolBox("Tombol", Color(0xFFF0E6FF)) {
+            NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.fillMaxWidth(), onClick = {
                 query = ""
                 from = null
                 to = null
                 type = ""
                 page = 1
             }) { Text("Reset filter") }
+            ButtonRow {
+                NeoButton(compact = true, color = Neo.Purple, enabled = ids.isNotEmpty(), modifier = Modifier.weight(1f), onClick = {
+                    picked = if (picked.containsAll(ids)) picked - ids else picked + ids
+                    confirm = false
+                }) { Text("Centang semua") }
+                NeoButton(compact = true, color = Neo.Pink, enabled = ids.isNotEmpty(), modifier = Modifier.weight(1f),
+                    onClick = { askAll = true }) { Text("Hapus SEMUA") }
+            }
         }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
 
@@ -179,18 +195,8 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
         val data = result ?: return@Section
         Text("${data.getInt("total")} catatan")
         val pager = @Composable { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
-        val ids = data.getJSONArray("items").objects().map { it.getLong("id") }.toSet()
-        if (ids.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f), onClick = {
-                    picked = if (picked.containsAll(ids)) picked - ids else picked + ids
-                    confirm = false
-                }) { Text("Centang semua") }
-                NeoButton(compact = true, color = Neo.Pink, modifier = Modifier.weight(1f), onClick = { askAll = true }) {
-                    Text("Hapus SEMUA")
-                }
-            }
-        }
+        KeepNote("Dihapus otomatis setelah ${data.optInt("keepDays", 30)} hari, atau kalau sudah lebih dari " +
+            "${data.optInt("historyLimit", 2000)} catatan.")
         pager()
         data.getJSONArray("items").objects().forEachIndexed { index, it ->
             val id = it.getLong("id")

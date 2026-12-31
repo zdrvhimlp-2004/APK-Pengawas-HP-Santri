@@ -21,6 +21,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.ui.Alignment
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Pager
+import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.Section
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -190,7 +191,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
                         PackageManager.PERMISSION_GRANTED -> start()
                     else -> askMic.launch(Manifest.permission.RECORD_AUDIO)
                 }
-            }) { Text(if (recorder != null) "Selesai merekam (maks. 30 detik)" else "Rekam suara") }
+            }) { Text(if (recorder != null) "Selesai merekam (maks. 30 detik)" else "Mulai rekam suara") }
             if (recorded) {
                 NeoButton(color = Neo.Green, modifier = Modifier.fillMaxWidth(), onClick = {
                     send({ api.sendVoice(target, file, allowReply, must) }) { recorded = false }
@@ -216,6 +217,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             }) { Text("Buka kunci tanpa balasan") }
         }
         val pager = @Composable { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
+        KeepNote("Dihapus otomatis setelah ${data.optInt("keepDays", 30)} hari.")
         pager()
         val items = data.getJSONArray("replies").objects()
         if (items.isEmpty()) Text("Belum ada balasan.")

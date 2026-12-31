@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.view.Display
@@ -52,6 +54,9 @@ class BlockerService : AccessibilityService() {
     /** Aplikasi yang tampil, termasuk layar utama. Keyboard dan bilah status diabaikan. */
     private var onScreen = ""
     private var replyAskedAt = 0L
+
+    /** Layar balasan sudah diminta tetapi belum terlihat. */
+    private var replyWaiting = false
     private val replyCheck = Runnable { mustReply() }
 
     /** Tiap 15 detik: jam terkunci bisa mulai saat aplikasi sudah terbuka. */
@@ -188,13 +193,28 @@ class BlockerService : AccessibilityService() {
         if (store.mode != RulesStore.MODE_SANTRI || store.mustReply == null) return false
         if (store.pauseRemainingMs() > 0 || store.disabledRemainingMs() > 0) return false
         refreshLists()
-        if (onScreen in allowed && onScreen !in homePackages(this)) return false
+        val atHome = onScreen in homePackages(this)
+        if (onScreen in allowed && !atHome) {
+            if (ReplyActivity.showing) store.popupHeld = false
+            replyWaiting = false
+            return false
+        }
         if (getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) return false // sedang menelepon
-        if (ReplyActivity.showing || !getSystemService(PowerManager::class.java).isInteractive) return true
+        if (!getSystemService(PowerManager::class.java).isInteractive) return true
         val now = SystemClock.elapsedRealtime()
         handler.removeCallbacks(replyCheck)
-        if (now - replyAskedAt >= 1500) {
+        if (ReplyActivity.showing) {
+            replyWaiting = false
+            store.popupHeld = false
+        } else if (now - replyAskedAt >= 1500) {
+            // Sebagian HP (Xiaomi, Oppo, Vivo) menahan layar balasan: tutup aplikasinya lewat layar utama.
+            if (replyWaiting) store.popupHeld = true
+            if (replyWaiting && !atHome) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                Toast.makeText(this, "Balas pesan ustadz dulu di aplikasi Pengawasan Santri", Toast.LENGTH_LONG).show()
+            }
             replyAskedAt = now
+            replyWaiting = true
             runCatching { ReplyActivity.show(this) }
         }
         handler.postDelayed(replyCheck, 1600) // pastikan layarnya benar-benar muncul
@@ -238,7 +258,17 @@ class BlockerService : AccessibilityService() {
         store.currentApp = ""
         EventLog.add(this, "blocked", appLabel(pkg) ?: pkg)
         if (withCode) {
-            UnlockActivity.show(this, pkg, appLabel(pkg) ?: "Aplikasi ini")
+            runCatching { UnlockActivity.show(this, pkg, appLabel(pkg) ?: "Aplikasi ini") }
+            // Layar sandi ditahan HP: aplikasinya tetap harus tertutup.
+            handler.postDelayed({
+                if (UnlockActivity.showing) {
+                    store.popupHeld = false
+                } else if (onScreen == pkg && (unlocked[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
+                    store.popupHeld = true
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            }, 1500)
         } else {
             performGlobalAction(GLOBAL_ACTION_HOME)
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -253,7 +283,7 @@ class BlockerService : AccessibilityService() {
         val rules = store.rules
         val blocked = "Aplikasi ini diblokir oleh pondok"
         if (rules.blockInstallers && pkg in installerSet) return blocked
-        if (rules.blockSettings && pkg == SETTINGS_PACKAGE) return blocked
+        if (rules.blockSettings && pkg in SETTINGS_APPS) return blocked
         if (pkg in rules.blockedApps) return blocked
 
         // Jam terkunci: semua aplikasi berikon ditutup. Jendela sistem tanpa ikon dibiarkan.
@@ -285,13 +315,40 @@ class BlockerService : AccessibilityService() {
         }
 
         const val SETTINGS_PACKAGE = "com.android.settings"
+
+        /** Pengaturan dan aplikasi "keamanan" bawaan merek HP, yang bisa mematikan izin atau menghentikan aplikasi ini. */
+        private val SETTINGS_APPS = setOf(
+            SETTINGS_PACKAGE,
+            "com.samsung.accessibility",
+            "com.samsung.android.lool",
+            "com.samsung.android.sm",
+            "com.miui.securitycenter",
+            "com.miui.powerkeeper",
+            "com.coloros.safecenter",
+            "com.coloros.phonemanager",
+            "com.oplus.battery",
+            "com.oplus.safecenter",
+            "com.vivo.permissionmanager",
+            "com.vivo.abe",
+            "com.iqoo.secure",
+            "com.huawei.systemmanager",
+            "com.hihonor.systemmanager",
+            "com.transsion.phonemaster",
+        )
         private const val CHANNEL_ID = "pantau"
         const val NOTIF_ID = 1
 
         /** Layar utama (launcher). Pengaturan punya "FallbackHome", jangan dianggap launcher. */
         fun homePackages(context: Context): List<String> {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            return context.packageManager.queryIntentActivities(home, 0)
+            val pm = context.packageManager
+            val current = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            // Aplikasi pasangan sendiri yang mengaku launcher tidak ikut kebal blokir, kecuali memang sedang dipakai.
+            return pm.queryIntentActivities(home, 0)
+                .filter {
+                    it.activityInfo.packageName == current ||
+                        it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
+                }
                 .map { it.activityInfo.packageName }
                 .filter { it != SETTINGS_PACKAGE }
         }
@@ -359,13 +416,17 @@ class BlockerService : AccessibilityService() {
             return set
         }
 
+        /** Izin menyala DAN layanannya benar-benar jalan. Sebagian HP mematikan layanan walau izinnya tetap terlihat aktif. */
         fun isEnabled(context: Context): Boolean {
             val list = Settings.Secure.getString(
                 context.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             ) ?: return false
             val me = ComponentName(context, BlockerService::class.java)
-            return list.split(':').any { ComponentName.unflattenFromString(it) == me }
+            if (list.split(':').none { ComponentName.unflattenFromString(it) == me }) return false
+            // Aplikasi baru saja hidup: beri waktu Android menyambungkan layanannya.
+            val age = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+            return instance != null || age < 20_000
         }
 
         private var shownDisabled = false

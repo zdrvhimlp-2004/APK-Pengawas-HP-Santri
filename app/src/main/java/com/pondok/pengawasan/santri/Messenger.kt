@@ -72,6 +72,8 @@ object Messenger {
                 }
             }
             if (must && kind == "voice") file.copyTo(saved, overwrite = true)
+        } catch (e: Exception) {
+            if (!must) throw e // wajib balas tetap berlaku walau bunyinya gagal
         } finally {
             file.delete()
         }
