@@ -202,6 +202,11 @@ class RulesStore(context: Context) {
         prefs.edit().remove("pending_reply").apply()
     }
 
+    /** Pesan santri ke ustadz yang belum terkirim: [{ uid, text }]. */
+    var outbox: JSONArray
+        get() = runCatching { JSONArray(prefs.getString("outbox", "[]")) }.getOrDefault(JSONArray())
+        set(value) = prefs.edit().putString("outbox", value.toString()).apply()
+
     /** Layar kunci/balasan pernah ditahan HP dan belum pernah berhasil muncul lagi. */
     var popupHeld: Boolean
         get() = prefs.getBoolean("popup_held", false)
@@ -221,7 +226,7 @@ class RulesStore(context: Context) {
         prefs.edit().remove("device_token").remove("last_sync").remove("apps_hash")
             .remove("server_offset").remove("handled_request").remove("auto_shot")
             .remove("off_until").remove("off_ms").remove("pause_cmd")
-            .remove("must_reply").remove("replied_id").remove("pending_reply").apply()
+            .remove("must_reply").remove("replied_id").remove("pending_reply").remove("outbox").apply()
     }
 
     /** Simpan jam server, supaya jadwal tidak bisa diakali dengan mengubah jam HP. */

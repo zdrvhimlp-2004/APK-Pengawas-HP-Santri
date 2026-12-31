@@ -102,6 +102,7 @@ if (!db.prepare('PRAGMA table_info(devices)').all().some((c) => c.name === 'paus
 for (const [table, column, type] of [['messages', 'reply', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'reply_until', 'INTEGER'],
   ['devices', 'pause_cmd', 'INTEGER'], ['devices', 'pause_cmd_id', 'INTEGER'],
   ['messages', 'must', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'must_reply', 'TEXT'],
+  ['replies', 'kind', "TEXT NOT NULL DEFAULT 'reply'"], ['replies', 'uid', 'TEXT'],
   ['devices', 'track_wait', 'INTEGER'], ['devices', 'track_until', 'INTEGER'],
   ['devices', 'hwid', 'TEXT'], ['devices', 'info', 'TEXT'], ['devices', 'owner', "TEXT NOT NULL DEFAULT ''"]]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) {
@@ -503,14 +504,15 @@ async function sendMail(subject, text) {
 }
 
 /** Simpan peringatan (dibaca HP ustadz dan web) lalu kirim email dan WhatsApp kalau diatur. deviceId = link langsung ke HP itu. */
-function raiseAlerts(messages, deviceId) {
+function raiseAlerts(messages, deviceId, fromSantri = false) {
   if (!messages.length) return;
   const insert = db.prepare('INSERT INTO alerts (time, message) VALUES (?, ?)');
   for (const message of messages) insert.run(Date.now(), message);
-  const link = webLink(deviceId ? `#hp-${deviceId}` : '#peringatan');
-  sendMail('Peringatan Pengawasan Santri', messages.join('\n\n') + link)
+  const link = webLink(deviceId ? `#${fromSantri ? 'pesan' : 'hp'}-${deviceId}` : '#peringatan');
+  const title = fromSantri ? 'Pesan dari Santri' : 'Peringatan Pengawasan Santri';
+  sendMail(title, messages.join('\n\n') + link)
     .catch((error) => console.error('Email gagal:', error.message));
-  sendWhatsApp('Peringatan Pengawasan Santri\n\n' + messages.join('\n') + link)
+  sendWhatsApp(title + '\n\n' + messages.join('\n') + link)
     .catch((error) => console.error('WhatsApp gagal:', error.message));
 }
 
@@ -701,14 +703,31 @@ function saveReply(device, body) {
     db.prepare('UPDATE devices SET must_reply = NULL WHERE id = ?').run(device.id);
   }
   addStatus(device.id, 'Santri membalas: ' + value.slice(0, 60));
-  raiseAlerts([`${device.name} membalas: ${value}`], device.id);
+  raiseAlerts([`${device.name} membalas: ${value}`], device.id, true);
+  return { ok: true };
+}
+
+const MAX_SANTRI_MESSAGES = 5; // per HP dalam 10 menit, supaya WhatsApp dan email tidak dibanjiri
+
+/** Pesan yang dikirim santri sendiri ke ustadz, tanpa menunggu pesan ustadz. */
+function saveSantriMessage(device, body) {
+  const value = text(body.text, 'pesan', 300);
+  const uid = matching(body.uid, /^[a-f0-9-]{36}$/, 'nomor pesan');
+  // HP mengulang kiriman kalau internet putus sebelum menerima jawaban.
+  if (db.prepare('SELECT 1 FROM replies WHERE device_id = ? AND uid = ?').get(device.id, uid)) return { ok: true };
+  const recent = db.prepare("SELECT COUNT(*) AS n FROM replies WHERE device_id = ? AND kind = 'message' AND time > ?")
+    .get(device.id, Date.now() - 10 * 60 * 1000).n;
+  if (recent >= MAX_SANTRI_MESSAGES) throw new HttpError(429, 'Terlalu sering. Tunggu beberapa menit, lalu coba lagi.');
+  db.prepare("INSERT INTO replies (device_id, text, time, kind, uid) VALUES (?, ?, ?, 'message', ?)").run(device.id, value, Date.now(), uid);
+  addStatus(device.id, 'Santri mengirim pesan: ' + value.slice(0, 60));
+  raiseAlerts([`${device.name}${device.owner ? ` (${device.owner})` : ''} mengirim pesan: ${value}`], device.id, true);
   return { ok: true };
 }
 
 function listReplies(deviceId, wanted) {
   const total = db.prepare('SELECT COUNT(*) AS n FROM replies WHERE device_id = ?').get(deviceId).n;
   const { offset, ...info } = pageInfo(total, 10, wanted);
-  const replies = db.prepare('SELECT id, text, time FROM replies WHERE device_id = ? ORDER BY id DESC LIMIT 10 OFFSET ?')
+  const replies = db.prepare('SELECT id, text, time, kind FROM replies WHERE device_id = ? ORDER BY id DESC LIMIT 10 OFFSET ?')
     .all(deviceId, offset);
   return { replies, total, ...info, keepDays: getSettings().keepDays, must: mustOf(findDevice(deviceId)) };
 }
@@ -2303,11 +2322,11 @@ function webApp() {
           }, fail), 'green wide gap')] : []));
         list.show(data.page, data.pages, data.replies.map((r, i) => el('div', { className: 'row' },
           numberAt(data.page, i),
-          el('span', { className: 'grow' }, el('small', {}, time(r.time)), r.text),
+          el('span', { className: 'grow' }, el('small', {}, (r.kind === 'message' ? 'Pesan, ' : 'Balasan, ') + time(r.time)), r.text),
           button('Hapus', async () => {
-            if (!await popup({ title: 'Hapus balasan?', ok: 'Hapus', message: r.text })) return;
+            if (!await popup({ title: r.kind === 'message' ? 'Hapus pesan?' : 'Hapus balasan?', ok: 'Hapus', message: r.text })) return;
             api('DELETE', '/api/replies/' + r.id).then(load, fail);
-          }, 'pink mini'))), 'Belum ada balasan.', (n) => { page = n; load(); });
+          }, 'pink mini'))), 'Belum ada pesan atau balasan.', (n) => { page = n; load(); });
       } catch (e) {
         list.failed();
         fail(e);
@@ -2325,7 +2344,7 @@ function webApp() {
         button('Kirim sebagai suara', () => (input.value.trim() ? send({ kind: 'text', text: input.value.trim() })
           : toast('Tulis pesannya dulu', 'bad', 'message')), 'blue wide'),
         record, player, sendVoice),
-      panel('Balasan santri', 'blue', mustBox, list.node));
+      panel('Pesan dari santri', 'blue', mustBox, list.node));
     return { node, load };
   }
 
@@ -2901,7 +2920,7 @@ function webApp() {
     scrollTimers.set(node, setTimeout(() => node.classList.remove('scrolling'), 800));
   }, { capture: true, passive: true });
 
-  /** Buka halaman dari link di email atau WhatsApp: #hp-12 atau #peringatan. Selain itu daftar HP. */
+  /** Buka halaman dari link di email atau WhatsApp: #hp-12, #pesan-12, atau #peringatan. Selain itu daftar HP. */
   function openHome() {
     // Alamat lokal (localhost atau angka IP) tidak bisa dibuka orang lain, jadi tidak dipakai otomatis.
     if (location.protocol === 'https:' && !/^[0-9.]+$/.test(location.hostname) && location.hostname !== 'localhost') {
@@ -2910,7 +2929,11 @@ function webApp() {
     const hash = location.hash;
     if (hash) history.replaceState(null, '', location.pathname);
     const phone = /^#hp-([0-9]{1,12})$/.exec(hash);
-    if (phone) showDevice(Number(phone[1]));
+    const chat = /^#pesan-([0-9]{1,12})$/.exec(hash);
+    if (chat) {
+      openPanel = 'Pesan dari santri';
+      showDevice(Number(chat[1]), 'live');
+    } else if (phone) showDevice(Number(phone[1]));
     else if (hash === '#peringatan') showAlerts();
     else showList();
   }
@@ -3205,6 +3228,7 @@ function route(req, url, body) {
   if (req.method === 'POST' && done) return messageDone(requireDevice(req), done[1]);
 
   if (key === 'POST /api/track') return saveTrack(requireDevice(req), body);
+  if (key === 'POST /api/santri-message') return saveSantriMessage(requireDevice(req), body);
   if (key === 'POST /api/reply') return saveReply(requireDevice(req), body);
 
   // Dipakai ustadz

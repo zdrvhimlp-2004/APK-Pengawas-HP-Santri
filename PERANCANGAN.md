@@ -3,7 +3,7 @@
 File ini mencatat **konsep dan alasan di baliknya**. Cara memasang dan memakai ada di [README.md](README.md).
 Kalau sebuah keputusan berubah, ubah juga di sini.
 
-Terakhir diperbarui: 1 Januari 2027 (APK 0.9.1).
+Terakhir diperbarui: 1 Januari 2027 (APK 0.10).
 
 ## 1. Tujuan
 
@@ -62,6 +62,7 @@ HP Santri  --laporan-->  Server  <--lihat dan atur--  Web admin / APK Ustadz
 | Peringatan | HP tidak ada kabar, perlindungan mati, sandi salah 2 kali, dinonaktifkan, ada balasan, atau ada izin yang mati |
 | Perlu dibenahi | Kartu HP menyebut lokasi mati, baterai dibatasi, notifikasi mati, DNS pribadi, atau layar kunci ditahan HP. Santri melihat hal yang sama |
 | Blokir Pengaturan | Termasuk aplikasi keamanan bawaan merek HP (Xiaomi, Oppo, Vivo, Samsung, Huawei, Infinix) |
+| Pesan dari santri | Santri menulis tanpa PIN; masuk ke web, APK, Gmail, dan WhatsApp. Maksimal 5 per 10 menit, dan disimpan dulu kalau tanpa internet |
 | Link di email dan WhatsApp | Membuka HP yang bersangkutan setelah masuk. Tidak berisi token |
 | Kelas | Aturan satu HP bisa disalin ke sekelas atau ke semua HP |
 
@@ -132,7 +133,7 @@ Jangan dibagikan: `data.db`, `kode.txt`, dan folder `media` serta `wa-auth`.
 ## 9. Status
 
 - Server dan panel web: tes otomatis lulus.
-- APK 0.9.1: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
+- APK 0.10: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
 - WhatsApp belum dicoba dengan nomor asli, dan Gmail baru dicoba dengan server tiruan.
 
 Yang perlu dicoba pertama di HP: alarm suara, wajib balas, pelacakan langsung, dan tampilan baru.

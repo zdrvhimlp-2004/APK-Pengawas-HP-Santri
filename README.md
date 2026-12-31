@@ -189,7 +189,13 @@ dimatikan (tombol "Matikan" di notifikasi dan layar alarm; paling lama 30 menit)
 
 Centang "Wajib dibalas" saat mengirim pesan. Layar balasan menutupi aplikasi lain sampai santri membalas; telepon, SMS,
 dan panggilan darurat tetap bisa. Butuh Aksesibilitas aktif. Tanpa internet, balasan disimpan dulu dan HP langsung terbuka.
-Ustadz bisa membuka kuncinya di "Balasan santri".
+Ustadz bisa membuka kuncinya di "Pesan dari santri".
+
+## Pesan dari santri
+
+Santri menulis pesan di layar utama aplikasi (tanpa PIN). Masuk ke web dan APK ustadz ("Pesan dari santri"), Gmail, dan
+WhatsApp, dengan link langsung. Maksimal 5 pesan per 10 menit. Tanpa internet, pesan disimpan dan dikirim nanti.
+Notifikasi di HP ustadz dicek tiap 15 menit.
 
 ## Peta dan pelacakan
 

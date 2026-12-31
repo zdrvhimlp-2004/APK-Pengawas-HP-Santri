@@ -132,7 +132,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
         }
     }
     if (deleting != 0L) {
-        NeoDialog("Hapus balasan?", "Balasan santri ini dihapus.", ok = "Hapus", onDismiss = { deleting = 0L }) {
+        NeoDialog("Hapus pesan?", "Pesan atau balasan santri ini dihapus.", ok = "Hapus", onDismiss = { deleting = 0L }) {
             val id = deleting
             deleting = 0L
             scope.launch {
@@ -200,7 +200,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             if (message.isNotEmpty()) Text(message)
     }
 
-    Section("Balasan santri", Neo.Blue) {
+    Section("Pesan dari santri", Neo.Blue) {
         LoadingBar(loading && replies != null)
         if (replies == null) {
             if (loading) SkeletonCards(2) else Text("Belum bisa memuat. Dicoba lagi otomatis.")
@@ -220,12 +220,12 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
         KeepNote("Dihapus otomatis setelah ${data.optInt("keepDays", 30)} hari.")
         pager()
         val items = data.getJSONArray("replies").objects()
-        if (items.isEmpty()) Text("Belum ada balasan.")
+        if (items.isEmpty()) Text("Belum ada pesan atau balasan.")
         items.forEachIndexed { index, item ->
             val id = item.getLong("id")
             NeoCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("${(data.getInt("page") - 1) * 10 + index + 1}. ${formatTime(item.getLong("time"))}",
+                    Text("${(data.getInt("page") - 1) * 10 + index + 1}. ${if (item.optString("kind") == "message") "Pesan" else "Balasan"}, ${formatTime(item.getLong("time"))}",
                         style = MaterialTheme.typography.bodySmall)
                     Text(item.getString("text"))
                     NeoButton(color = Neo.Pink, modifier = Modifier.toEnd(), onClick = { deleting = id }) { Text("Hapus") }

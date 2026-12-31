@@ -78,7 +78,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : Worker(context, 
             1000 + id,
             Notification.Builder(applicationContext, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("Peringatan santri")
+                .setContentTitle(if (FROM_SANTRI.containsMatchIn(message)) "Pesan dari santri" else "Peringatan santri")
                 .setContentText(message)
                 .setStyle(Notification.BigTextStyle().bigText(message))
                 .setContentIntent(open)
@@ -89,6 +89,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : Worker(context, 
 
     companion object {
         private const val CHANNEL = "peringatan"
+        private val FROM_SANTRI = Regex(" (mengirim pesan|membalas): ")
         private const val WORK = "peringatan"
 
         /** Memblokir: panggil dari thread latar. */

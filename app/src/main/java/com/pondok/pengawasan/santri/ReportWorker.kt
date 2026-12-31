@@ -44,6 +44,8 @@ object Sync {
 
         attemptedAt = SystemClock.elapsedRealtime()
 
+        Outbox.flush(app) // pesan yang ditulis santri sendiri tetap dikirim walau pengawasan dinonaktifkan
+
         // Dinonaktifkan: hanya lapor "masih nonaktif" (tanpa data apa pun) supaya perintah admin bisa diterima.
         val disabled = store.disabledRemainingMs()
         if (disabled > 0) {

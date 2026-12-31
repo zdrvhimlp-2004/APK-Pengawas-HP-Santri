@@ -149,6 +149,11 @@ class ApiClient(baseUrl: String, var token: String = "") {
         request("POST", "/api/reply", body)
     }
 
+    /** Pesan dari santri. uid sama = kiriman ulang, tidak disimpan dua kali. */
+    fun sendSantriMessage(text: String, uid: String) {
+        request("POST", "/api/santri-message", JSONObject().put("text", text).put("uid", uid))
+    }
+
     /** Buka kunci wajib balas tanpa menunggu santri membalas. */
     fun cancelMustReply(deviceId: Int) {
         request("DELETE", "/api/devices/$deviceId/must")

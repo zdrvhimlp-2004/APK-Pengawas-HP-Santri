@@ -87,6 +87,7 @@ fun SantriHomeScreen(protectionOn: Boolean, onUstadzMenu: () -> Unit) {
             Text("Aplikasi lain terkunci sampai kamu membalas pesan ustadz.")
             NeoButton(onClick = { ReplyActivity.show(context) }, modifier = Modifier.fillMaxWidth()) { Text("Balas sekarang") }
         }
+        if (store.deviceToken.isNotEmpty()) MessageBox()
         val off = store.disabledRemainingMs()
         if (off > 0) Text("Pengawasan dinonaktifkan sementara, ${offText(off)}.")
         if (schedule != null) Text("Sekarang jam terkunci: ${schedule.name}, sampai ${schedule.end}")
@@ -94,7 +95,7 @@ fun SantriHomeScreen(protectionOn: Boolean, onUstadzMenu: () -> Unit) {
             "LOKASI HP ini (kalau HP dicari, dikirim tiap 10 detik), merek/model, baterai, dan izin HP yang mati, nama aplikasi yang dibuka, dan nama situs (bukan link " +
                 "lengkap) kalau VPN aktif. Screenshot atau video layar hanya kalau kamu mengizinkan. " +
                 "Kamera depan hanya memotret kalau sandi aplikasi terblokir atau PIN ustadz salah 2 kali (ada peringatan di layarnya). " +
-                "Ketikan dan suara TIDAK direkam. Telepon, SMS, dan panggilan darurat selalu bisa dipakai."
+                "Ketikan dan suara TIDAK direkam; hanya pesan yang kamu kirim sendiri ke ustadz. Telepon, SMS, dan panggilan darurat selalu bisa dipakai."
         ) }
         var auto by remember { mutableStateOf(store.autoScreenshot) }
         if (auto) Group("Screenshot otomatis", Neo.Pink) {
@@ -121,6 +122,32 @@ private fun StatusCard(protectionOn: Boolean) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(16.dp),
         )
+    }
+}
+
+/** Santri menulis pesan ke ustadz kapan saja, tanpa PIN. */
+@Composable
+private fun MessageBox() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Group("Kirim pesan ke ustadz", Neo.Green) {
+        NeoField(text, { text = it.take(300) }, label = { Text("Tulis pesanmu") }, modifier = Modifier.fillMaxWidth())
+        NeoButton(color = Neo.Green, enabled = !busy && text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+            busy = true
+            result = null
+            scope.launch {
+                val sent = withContext(Dispatchers.IO) { Outbox.send(context, text.trim()) }
+                if (sent.first) text = ""
+                result = sent
+                busy = false
+            }
+        }) { if (busy) LoadingDots() else Text("Kirim") }
+        result?.let { (ok, message) ->
+            Text(message, color = if (ok) Neo.Ink else MaterialTheme.colorScheme.error)
+        }
     }
 }
 
