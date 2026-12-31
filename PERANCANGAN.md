@@ -106,7 +106,8 @@ Hijau umumnya untuk simpan atau aman; merah dan pink untuk hapus atau bahaya.
 
 | Data | Lama disimpan |
 |---|---|
-| Riwayat | 30 hari, bawaan maksimal 2000 catatan per HP |
+| Riwayat, lokasi, peringatan, balasan | 30 hari (bisa 7 atau 14 di Pengaturan web) |
+| Jumlah riwayat | Bawaan maksimal 2000 catatan per HP |
 | Screenshot, video, foto | 24 jam |
 | Pesan yang belum diambil HP | 1 jam |
 

@@ -17,7 +17,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data.db');
 const { TLS_CERT, TLS_KEY } = process.env;
 
 const DAY = 24 * 60 * 60 * 1000;
-const KEEP_MS = 30 * DAY;
+const KEEP_DAYS = [7, 14, 30]; // pilihan lama simpan data
 const SESSION_MS = 12 * 60 * 60 * 1000;
 // WorkManager Android paling cepat 15 menit, jadi beri kelonggaran.
 const MAX_BODY = 256 * 1024;
@@ -26,6 +26,7 @@ const MAX_BODY = 256 * 1024;
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
   PRAGMA foreign_keys = ON;
+  PRAGMA secure_delete = ON; -- isi data yang dihapus ikut ditimpa di file
   CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -159,10 +160,15 @@ function setupCode() {
   return code;
 }
 
+/** Data yang lebih lama dari waktu ini dihapus. Lamanya diatur di Pengaturan web. */
+const oldestKept = () => Date.now() - getSettings().keepDays * DAY;
+
 function purgeOldHistory() {
-  db.prepare('DELETE FROM history WHERE time < ?').run(Date.now() - KEEP_MS);
-  db.prepare('DELETE FROM alerts WHERE time < ?').run(Date.now() - KEEP_MS);
-  db.prepare('DELETE FROM replies WHERE time < ?').run(Date.now() - KEEP_MS);
+  const oldest = oldestKept();
+  for (const table of ['history', 'alerts', 'replies']) db.prepare(`DELETE FROM ${table} WHERE time < ?`).run(oldest);
+  // Lokasi terakhir HP yang sudah lama tidak memberi kabar.
+  db.prepare("UPDATE devices SET location = NULL WHERE json_extract(location, '$.time') < ?").run(oldest);
+  cleanMessages();
   // Batas jumlah per HP: yang paling lama dibuang.
   const limit = Number(db.prepare("SELECT value FROM settings WHERE key = 'historyLimit'").get()?.value || 2000);
   for (const { id } of db.prepare('SELECT id FROM devices').all()) trimHistory(id, limit);
@@ -359,6 +365,7 @@ function getSettings() {
     emailTo: saved.emailTo || '',
     offlineMinutes: Number(saved.offlineMinutes || 60),
     historyLimit: Number(saved.historyLimit || 2000),
+    keepDays: Number(saved.keepDays || 30),
     screenOnMinutes: Number(saved.screenOnMinutes || 1),
     screenOffMinutes: Number(saved.screenOffMinutes || 15),
     waNumbers: saved.waNumbers || '',
@@ -383,6 +390,8 @@ function saveSettings(body) {
   if (!Number.isInteger(historyLimit) || historyLimit < 100 || historyLimit > 20000) {
     throw bad('Batas riwayat harus 100 sampai 20000');
   }
+  const keepDays = body.keepDays ?? old.keepDays;
+  if (!KEEP_DAYS.includes(keepDays)) throw bad('Lama simpan harus 7, 14, atau 30 hari');
   const screenOnMinutes = body.screenOnMinutes ?? old.screenOnMinutes;
   const screenOffMinutes = body.screenOffMinutes ?? old.screenOffMinutes;
   if (![1, 2, 3, 5].includes(screenOnMinutes)) throw bad('Jeda layar menyala harus 1, 2, 3, atau 5 menit');
@@ -395,7 +404,7 @@ function saveSettings(body) {
   }
 
   const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-  for (const [key, value] of Object.entries({ gmail, emailTo, appPassword, offlineMinutes: minutes, historyLimit,
+  for (const [key, value] of Object.entries({ gmail, emailTo, appPassword, offlineMinutes: minutes, historyLimit, keepDays,
     screenOnMinutes, screenOffMinutes, waNumbers })) {
     put.run(key, String(value));
   }
@@ -1090,6 +1099,7 @@ function saveReport(device, body) {
   });
 
   const location = cleanLocation(body.location);
+  const oldest = oldestKept();
   const insert = db.prepare('INSERT INTO history (device_id, type, name, time) VALUES (?, ?, ?, ?)');
   db.exec('BEGIN');
   try {
@@ -1097,7 +1107,7 @@ function saveReport(device, body) {
                 WHERE id = ?`)
       .run(now, body.accessibility === true ? 1 : 0, body.vpn === true ? 1 : 0, currentApp, apps, device.id);
     for (const e of events) {
-      if (e.time >= now - KEEP_MS) insert.run(device.id, e.type, e.name, e.time);
+      if (e.time >= oldest) insert.run(device.id, e.type, e.name, e.time);
     }
     db.prepare('UPDATE devices SET offline_alerted = 0 WHERE id = ?').run(device.id);
     // HP sudah menjawab permintaan "lokasi sekarang", berhasil atau tidak.
@@ -1670,22 +1680,28 @@ function webApp() {
     const emailTo = el('input', { type: 'email', value: saved.emailTo, placeholder: 'Kosong = sama dengan Gmail di atas' });
     const minutes = el('input', { type: 'number', min: 20, max: 1440, value: saved.offlineMinutes });
     const limit = el('input', { type: 'number', min: 100, max: 20000, value: saved.historyLimit });
-    const choose = (values, current) => {
-      const select = el('select', {}, values.map((v) => el('option', { value: v }, v + ' menit')));
+    const choose = (values, current, unit = ' menit') => {
+      const select = el('select', {}, values.map((v) => el('option', { value: v }, v + unit)));
       select.value = String(current);
       return select;
     };
+    const keep = choose([7, 14, 30], saved.keepDays, ' hari');
     const onMinutes = choose([1, 2, 3, 5], saved.screenOnMinutes);
     const offMinutes = choose([15, 30, 60], saved.screenOffMinutes);
     const numbers = el('textarea', { rows: 3, value: saved.waNumbers.split(',').filter(Boolean).join('\n'),
       placeholder: '081234567890\n628987654321' });
 
     async function save(andTest) {
+      const days = Number(keep.value);
+      if (days < saved.keepDays && !await popup({ title: 'Hapus data lama?', ok: 'Ya, hapus',
+        message: 'Riwayat, lokasi, peringatan, dan balasan yang lebih dari ' + days
+          + ' hari di semua HP langsung dihapus. Tidak bisa dibatalkan.' })) return;
       try {
         await api('PUT', '/api/settings', { gmail: gmail.value, appPassword: appPassword.value,
-          emailTo: emailTo.value, offlineMinutes: Number(minutes.value), historyLimit: Number(limit.value),
+          emailTo: emailTo.value, offlineMinutes: Number(minutes.value), historyLimit: Number(limit.value), keepDays: days,
           screenOnMinutes: Number(onMinutes.value), screenOffMinutes: Number(offMinutes.value),
           waNumbers: numbers.value });
+        saved.keepDays = days;
         if (andTest) {
           toast('Mengirim email percobaan...', 'info', 'settings');
           await api('POST', '/api/settings/test');
@@ -1705,8 +1721,10 @@ function webApp() {
         field('Saat layar mati', offMinutes),
         el('p', { className: 'small' }, 'Berlaku setelah HP melapor sekali lagi. Makin lama makin hemat baterai, '
           + 'tetapi aturan, pesan, dan permintaan juga makin lama sampai. Saat layar mati Android bisa menunda lebih lama.')),
-      panel('Batas riwayat', 'orange', field('Maksimal catatan per HP (yang paling lama dibuang)', limit),
-        el('p', { className: 'small' }, 'Riwayat lebih dari 30 hari juga tetap dihapus.')),
+      panel('Hapus data lama otomatis', 'orange', field('Simpan data selama', keep),
+        field('Maksimal catatan riwayat per HP (yang paling lama dibuang)', limit),
+        el('p', { className: 'small' }, 'Berlaku untuk riwayat, lokasi, peringatan, dan balasan. '
+          + 'Screenshot, video, dan foto selalu dihapus setelah 24 jam.')),
       panel('Email (opsional)', 'blue',
         el('p', { className: 'small' }, 'Pakai "Sandi aplikasi" Google, BUKAN password Gmail biasa. Buat di '
           + 'myaccount.google.com/apppasswords (Verifikasi 2 Langkah harus aktif). Kosongkan Gmail untuk mematikan email.'),

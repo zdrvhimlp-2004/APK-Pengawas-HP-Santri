@@ -210,7 +210,8 @@ paling lama 24 jam. Notifikasi di HP santri menyebutkan bahwa lokasinya sedang d
 - Hanya dengan izin santri per permintaan: screenshot atau video layar (bisa memuat chat yang sedang tampil).
 - Kamera depan hanya memotret kalau sandi blokir salah 2 kali, dengan peringatan di layar santri.
 - Tidak pernah: ketikan, suara, link lengkap.
-- Riwayat dihapus setelah 30 hari, atau lebih cepat kalau melewati batas jumlah per HP.
+- Riwayat, lokasi, peringatan, dan balasan dihapus otomatis setelah 30 hari. Bisa diganti 7 atau 14 hari di
+  Pengaturan web > Hapus data lama otomatis. Riwayat bisa lebih cepat terhapus kalau melewati batas jumlah per HP.
 
 ## Batasan (tanpa Device Owner)
 
