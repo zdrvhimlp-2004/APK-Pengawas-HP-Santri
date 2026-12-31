@@ -2,6 +2,8 @@ package com.pondok.pengawasan
 
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingDots
+import com.pondok.pengawasan.ui.Group
 import com.pondok.pengawasan.ui.Symbol
 import com.pondok.pengawasan.santri.Alarms
 import com.pondok.pengawasan.ui.Mascot
@@ -25,7 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -205,9 +207,10 @@ class MainActivity : ComponentActivity() {
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Mascot(120.dp, Modifier.align(Alignment.CenterHorizontally))
-            Text("HP ini dipakai siapa?", style = MaterialTheme.typography.headlineMedium)
-            NeoButton(onClick = onSantri, modifier = Modifier.fillMaxWidth()) { Text("HP Santri") }
-            NeoButton(color = Neo.Purple, onClick = onUstadz, modifier = Modifier.fillMaxWidth()) { Text("Ustadz") }
+            Group("HP ini dipakai siapa?", Neo.Blue) {
+                NeoButton(onClick = onSantri, modifier = Modifier.fillMaxWidth()) { Text("HP Santri") }
+                NeoButton(color = Neo.Purple, onClick = onUstadz, modifier = Modifier.fillMaxWidth()) { Text("Ustadz") }
+            }
         }
     }
 
@@ -228,28 +231,29 @@ class MainActivity : ComponentActivity() {
                 Text("Kembali")
             }
             Mascot(80.dp, Modifier.align(Alignment.CenterHorizontally))
-            Text("Buat PIN ustadz", style = MaterialTheme.typography.headlineMedium)
-            Text("Diisi oleh ustadz, 6-8 angka. Jangan diberitahukan ke santri.")
-            PinField("PIN", first) { first = it }
-            PinField("Ulangi PIN", second) { second = it }
-            if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
-            NeoButton(
-                enabled = !busy,
-                onClick = {
-                    when {
-                        !PinManager.isValid(first) -> message = "PIN harus 6-8 angka"
-                        first != second -> message = "PIN tidak sama"
-                        else -> {
-                            busy = true
-                            scope.launch {
-                                withContext(Dispatchers.Default) { pins.setPin(first) }
-                                onCreated()
+            Group("Buat PIN ustadz", Neo.Blue) {
+                Text("Diisi oleh ustadz, 6-8 angka. Jangan diberitahukan ke santri.")
+                PinField("PIN", first) { first = it }
+                PinField("Ulangi PIN", second) { second = it }
+                if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+                NeoButton(
+                    enabled = !busy,
+                    onClick = {
+                        when {
+                            !PinManager.isValid(first) -> message = "PIN harus 6-8 angka"
+                            first != second -> message = "PIN tidak sama"
+                            else -> {
+                                busy = true
+                                scope.launch {
+                                    withContext(Dispatchers.Default) { pins.setPin(first) }
+                                    onCreated()
+                                }
                             }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Simpan") }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { if (busy) LoadingDots() else Text("Simpan") }
+            }
         }
     }
 
@@ -271,46 +275,47 @@ class MainActivity : ComponentActivity() {
                 Text("Kembali")
             }
             Mascot(80.dp, Modifier.align(Alignment.CenterHorizontally))
-            Text("Masukkan PIN ustadz", style = MaterialTheme.typography.headlineMedium)
-            if (camera) {
-                Text(
-                    "PERINGATAN: kalau PIN salah 2 kali, kamera depan memotret kamu dan fotonya dikirim ke ustadz.",
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            PinField("PIN", pin) { pin = it }
-            if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
-            NeoButton(
-                enabled = !busy && pin.isNotEmpty(),
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.Default) { pins.verify(pin) }
-                        busy = false
-                        pin = ""
-                        when (result) {
-                            PinManager.Result.Benar -> onCorrect()
-                            is PinManager.Result.Salah -> {
-                                message = "PIN salah. Sisa percobaan: ${result.sisaPercobaan}"
-                                // Sisa 3 atau 1 berarti sudah salah 2 atau 4 kali.
-                                if (camera && result.sisaPercobaan % 2 == 1 && result.sisaPercobaan < 4) {
-                                    Intruder.take(this@MainActivity, "Menu Ustadz") { taken ->
-                                        if (taken) message += ". Fotomu sudah diambil dan dikirim ke ustadz."
+            Group("Masukkan PIN ustadz", Neo.Blue) {
+                if (camera) {
+                    Text(
+                        "PERINGATAN: kalau PIN salah 2 kali, kamera depan memotret kamu dan fotonya dikirim ke ustadz.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                PinField("PIN", pin) { pin = it }
+                if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+                NeoButton(
+                    enabled = !busy && pin.isNotEmpty(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.Default) { pins.verify(pin) }
+                            busy = false
+                            pin = ""
+                            when (result) {
+                                PinManager.Result.Benar -> onCorrect()
+                                is PinManager.Result.Salah -> {
+                                    message = "PIN salah. Sisa percobaan: ${result.sisaPercobaan}"
+                                    // Sisa 3 atau 1 berarti sudah salah 2 atau 4 kali.
+                                    if (camera && result.sisaPercobaan % 2 == 1 && result.sisaPercobaan < 4) {
+                                        Intruder.take(this@MainActivity, "Menu Ustadz") { taken ->
+                                            if (taken) message += ". Fotomu sudah diambil dan dikirim ke ustadz."
+                                        }
                                     }
                                 }
+                                is PinManager.Result.Terkunci -> message = "Terlalu banyak salah. Coba lagi ${result.detik} detik lagi."
                             }
-                            is PinManager.Result.Terkunci -> message = "Terlalu banyak salah. Coba lagi ${result.detik} detik lagi."
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Masuk") }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { if (busy) LoadingDots() else Text("Masuk") }
+            }
         }
     }
 
     @Composable
     private fun PinField(label: String, value: String, onChange: (String) -> Unit) {
-        OutlinedTextField(
+        NeoField(
             value = value,
             onValueChange = { new -> onChange(new.filter { it in '0'..'9' }.take(8)) },
             label = { Text(label) },

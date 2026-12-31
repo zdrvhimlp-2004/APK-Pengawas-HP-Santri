@@ -1,6 +1,5 @@
 package com.pondok.pengawasan.ustadz
 
-import com.pondok.pengawasan.ui.toEnd
 import com.pondok.pengawasan.ui.Mascot
 import com.pondok.pengawasan.ui.Pager
 import androidx.compose.ui.Alignment
@@ -9,6 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.activity.compose.BackHandler
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.SkeletonCards
+import com.pondok.pengawasan.ui.Group
+import com.pondok.pengawasan.ui.ButtonRow
 import com.pondok.pengawasan.R
 import com.pondok.pengawasan.ui.Symbol
 import com.pondok.pengawasan.ui.NeoCard
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,10 +68,12 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
     var message by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
     var showAlerts by remember { mutableStateOf(false) }
 
     // Segarkan tiap 30 detik selama layar ini terbuka.
     LaunchedEffect(api, query, page) {
+        loading = true
         delay(300) // tunggu selesai mengetik
         while (true) {
             try {
@@ -81,6 +85,7 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
             } catch (e: java.io.IOException) {
                 message = "Tidak bisa menghubungi server"
             }
+            loading = false
             delay(30_000)
         }
     }
@@ -96,6 +101,12 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (showAlerts) item {
+            NeoButton(compact = true, color = Neo.Purple, onClick = { showAlerts = false }) {
+                Symbol(R.drawable.ic_back)
+                Text("Daftar HP")
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Mascot(48.dp, Modifier.padding(end = 8.dp))
@@ -104,10 +115,6 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.weight(1f),
                 )
-                NeoButton(onClick = { showAlerts = !showAlerts }) {
-                    Symbol(if (showAlerts) R.drawable.ic_back else R.drawable.ic_bell)
-                    Text(if (showAlerts) "Daftar HP" else "Peringatan")
-                }
             }
         }
         if (showAlerts) {
@@ -115,60 +122,81 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
             return@LazyColumn
         }
         item {
-            NeoButton(modifier = Modifier.toEnd(), color = Neo.Purple, onClick = onLogout) { Text("Keluar") }
-            NotificationSwitch(api)
+            ButtonRow {
+                NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Purple, onClick = onLogout) { Text("Keluar") }
+                NeoButton(compact = true, modifier = Modifier.weight(1f), onClick = { showAlerts = true }) {
+                    Symbol(R.drawable.ic_bell)
+                    Text("Peringatan")
+                }
+            }
             if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
         }
-        // Urutan sama dengan web: jumlah HP, peta, pencarian, lalu daftar.
+        // Urutan sama dengan web: ringkasan dan peta, lalu daftar dengan pencariannya.
         val data = result
-        data?.optJSONObject("stats")?.let { stats ->
-            item {
-                val total = stats.getInt("total")
-                val safe = stats.getInt("safe")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(Triple(total, "Total HP", Neo.Yellow), Triple(safe, "Aman", Neo.Green),
-                        Triple(total - safe, "Perlu dicek", Neo.Pink)).forEach { (number, label, color) ->
-                        NeoCard(Modifier.weight(1f), color = color) {
-                            Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$number", style = MaterialTheme.typography.headlineMedium)
-                                Text(label, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
+        item(key = "ringkasan") {
+            Group("Ringkasan", Neo.Yellow) {
+                data?.optJSONObject("stats")?.let { StatsRow(it) }
+                NeoButton(compact = true, modifier = Modifier.fillMaxWidth(), color = Neo.Blue, onClick = { showMap = true }) {
+                    Symbol(R.drawable.ic_map)
+                    Text("Lihat semua letak HP di peta")
                 }
+                NotificationSwitch(api)
             }
         }
-        item(key = "cari") {
-            NeoButton(modifier = Modifier.fillMaxWidth(), color = Neo.Blue, onClick = { showMap = true }) {
-                Symbol(R.drawable.ic_map)
-                Text("Lihat semua letak HP di peta")
-            }
-            SearchField(query, "Cari santri, nama HP, merek, kelas, status") { query = it; page = 1 }
-        }
-        if (data == null) {
-            item { Text("Memuat...") }
-            return@LazyColumn
-        }
-        item { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
-        if (devices.isEmpty()) item { Text("Tidak ada HP.") }
-        itemsIndexed(devices, key = { _, it -> it.getInt("id") }) { index, device ->
-            val (status, problem) = statusOf(device)
-            NeoCard(Modifier.fillMaxWidth().clickable { onOpen(device.getInt("id")) }) {
-                Column(Modifier.padding(16.dp)) {
-                    NameRow("${(data.getInt("page") - 1) * 10 + index + 1}. ${device.getString("name")}", status, problem)
-                    IdentityText(device)
-                    device.optString("className").takeIf { it.isNotEmpty() }?.let { Text(it) }
-                    val current = device.optString("currentApp")
-                    if (device.optBoolean("online") && current.isNotEmpty()) Text("Sedang membuka: $current")
+        item(key = "hp") {
+            Group("HP santri", Neo.Blue) {
+                SearchField(query, "Cari santri, HP, kelas, status") { query = it; page = 1 }
+                LoadingBar(loading && data != null)
+                if (data == null) {
+                    if (loading) SkeletonCards() else Text("Belum bisa memuat. Dicoba lagi otomatis.")
+                    return@Group
                 }
+                val pager = @Composable { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
+                pager()
+                if (devices.isEmpty()) Text("Tidak ada HP.")
+                devices.forEachIndexed { index, device ->
+                    PhoneCard((data.getInt("page") - 1) * 10 + index + 1, device) { onOpen(device.getInt("id")) }
+                }
+                pager()
             }
         }
-        item { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
     }
     fab?.let { action ->
         NeoButton(color = Neo.Pink, onClick = action.onClick,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) { Text(action.label) }
     }
+    }
+}
+
+/** Jumlah HP: semua, aman, dan yang perlu dicek. */
+@Composable
+private fun StatsRow(stats: JSONObject) {
+    val total = stats.getInt("total")
+    val safe = stats.getInt("safe")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Triple(total, "Total HP", Neo.Yellow), Triple(safe, "Aman", Neo.Green),
+            Triple(total - safe, "Perlu dicek", Neo.Pink)).forEach { (number, label, color) ->
+            NeoCard(Modifier.weight(1f), color = color) {
+                Column(Modifier.fillMaxWidth().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$number", style = MaterialTheme.typography.headlineMedium)
+                    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneCard(number: Int, device: JSONObject, onClick: () -> Unit) {
+    val (status, problem) = statusOf(device)
+    NeoCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(12.dp)) {
+            NameRow("$number. ${device.getString("name")}", status, problem)
+            IdentityText(device)
+            device.optString("className").takeIf { it.isNotEmpty() }?.let { Text(it) }
+            val current = device.optString("currentApp")
+            if (device.optBoolean("online") && current.isNotEmpty()) Text("Sedang membuka: $current")
+        }
     }
 }
 

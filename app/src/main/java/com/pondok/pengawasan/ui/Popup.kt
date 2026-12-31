@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +46,7 @@ fun NeoDialog(
                 Text(message)
                 if (typed.isNotEmpty()) {
                     Text("Untuk melanjutkan, ketik: $typed")
-                    OutlinedTextField(input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    NeoField(input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     NeoButton(color = Neo.Purple, onClick = onDismiss) { Text("Batal") }

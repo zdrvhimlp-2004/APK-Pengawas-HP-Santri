@@ -1,5 +1,7 @@
 package com.pondok.pengawasan.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,9 +19,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
@@ -27,6 +32,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,21 +42,27 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pondok.pengawasan.R
+import kotlinx.coroutines.delay
 
 /** Warna gaya neo-brutalism kartun, sama dengan panel web. */
 object Neo {
@@ -143,7 +155,7 @@ fun NeoButton(
                 .background(if (enabled) color else Color(0xFFD9D4C5))
                 .border(3.dp, Neo.Ink, shape)
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                .defaultMinSize(minHeight = if (compact) 40.dp else 48.dp)
+                .defaultMinSize(minWidth = 40.dp, minHeight = if (compact) 40.dp else 48.dp)
                 .padding(horizontal = if (compact) 10.dp else 18.dp, vertical = if (compact) 4.dp else 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -170,6 +182,27 @@ fun NeoCard(modifier: Modifier = Modifier, color: Color = Neo.Cream, content: @C
     }
 }
 
+/** Kolom isian: berlatar putih seperti di web. */
+@Composable
+fun NeoField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: @Composable (() -> Unit)? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    OutlinedTextField(
+        value, onValueChange, modifier, label = label, singleLine = singleLine, minLines = minLines,
+        visualTransformation = visualTransformation, keyboardOptions = keyboardOptions,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Neo.White, unfocusedContainerColor = Neo.White,
+        ),
+    )
+}
+
 /** Simbol SVG (vector drawable), dipakai menggantikan karakter seperti + atau tanda centang. */
 @Composable
 fun Symbol(id: Int, modifier: Modifier = Modifier.padding(end = 6.dp)) {
@@ -190,30 +223,49 @@ fun NeoLink(text: String, modifier: Modifier = Modifier, boxed: Boolean = false,
     }
 }
 
-/** Logo: perisai bercentang (tanpa gambar makhluk hidup). */
+private fun logoPath(data: String) = PathParser().parsePathString(data).toPath()
+
+/** Bentuk logo pada kanvas 100 x 100, sama dengan web dan ikon aplikasi. */
+private object Logo {
+    val shield = logoPath("M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5C28 87.5 11 73 11 48V21.5Z")
+    val half = logoPath("M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5Z")
+    val rim = logoPath("M50 15.5 81 27v21c0 20-13 32-31 39C32 80 19 68 19 48V27Z")
+    val gloss = logoPath("M20.5 28 50 17 79.5 28v9C58 34 36 41 20.5 57Z")
+    val edge = logoPath("M25 63c2 5 5 9 9 12")
+    val check = logoPath("M32 51 45 64 69 37")
+    val shine = logoPath("M32.500 48.500 45 61 68 35.500")
+    val sheen = logoPath("M-40 100-10 0H8L-22 100Z")
+    val gold = Brush.verticalGradient(0f to Color(0xFFFFF1A1), 0.45f to Color(0xFFFFD12E), 1f to Color(0xFFFF9A2B), startY = 7f, endY = 95f)
+    val glass = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.12f)), startY = 17f, endY = 57f)
+    val green = Brush.verticalGradient(listOf(Color(0xFFA8F59A), Color(0xFF2FBF62)), startY = 37f, endY = 64f)
+}
+
+/** Logo: perisai emas mengkilap bercentang (tanpa gambar makhluk hidup). Kilaunya melintas 3 kali lalu diam, supaya hemat baterai. */
 @Composable
 fun Mascot(size: Dp = 96.dp, modifier: Modifier = Modifier) {
+    val sheen = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            delay(1200)
+            sheen.animateTo(1f, tween(1100))
+            sheen.snapTo(0f)
+        }
+    }
     Canvas(modifier.size(size)) {
-        val u = this.size.width / 100f
-        fun at(x: Float, y: Float) = Offset(x * u, y * u)
-        val shield = Path().apply {
-            moveTo(50 * u, 8 * u)
-            lineTo(88 * u, 22 * u)
-            lineTo(88 * u, 48 * u)
-            cubicTo(88 * u, 72 * u, 72 * u, 86 * u, 50 * u, 94 * u)
-            cubicTo(28 * u, 86 * u, 12 * u, 72 * u, 12 * u, 48 * u)
-            lineTo(12 * u, 22 * u)
-            close()
+        fun line(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        scale(this.size.width / 100f, Offset.Zero) {
+            drawPath(Logo.shield, Logo.gold)
+            drawPath(Logo.half, Color(0xFFD96A00), alpha = 0.16f)
+            drawPath(Logo.rim, Color.White, alpha = 0.55f, style = Stroke(2f))
+            drawPath(Logo.gloss, Logo.glass)
+            drawPath(Logo.edge, Color.White, alpha = 0.8f, style = line(3.5f))
+            clipPath(Logo.shield) {
+                translate(left = sheen.value * 145f) { drawPath(Logo.sheen, Color.White, alpha = 0.6f) }
+            }
+            drawPath(Logo.shield, Neo.Ink, style = line(6f))
+            drawPath(Logo.check, Neo.Ink, style = line(19f))
+            drawPath(Logo.check, Logo.green, style = line(10f))
+            drawPath(Logo.shine, Color.White, alpha = 0.75f, style = line(2.5f))
         }
-        drawPath(shield, Neo.Yellow)
-        drawPath(shield, Neo.Ink, style = Stroke(6 * u, join = StrokeJoin.Round))
-        val check = Path().apply {
-            moveTo(31 * u, 50 * u)
-            lineTo(44 * u, 63 * u)
-            lineTo(70 * u, 35 * u)
-        }
-        drawPath(check, Neo.Ink, style = Stroke(17 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(check, Neo.Green, style = Stroke(8 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(Neo.Pink, 4 * u, at(72f, 66f))
     }
 }

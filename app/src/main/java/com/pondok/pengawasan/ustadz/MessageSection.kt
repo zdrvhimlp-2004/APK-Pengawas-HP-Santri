@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.pondok.pengawasan.data.ApiClient
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.SkeletonCards
 import com.pondok.pengawasan.ui.NeoCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,13 +59,16 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
     var confirmAll by remember { mutableStateOf(false) }
     var replies by remember { mutableStateOf<JSONObject?>(null) }
     var page by remember { mutableStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
     var refresh by remember { mutableStateOf(0) }
     var deleting by remember { mutableStateOf(0L) }
     var pending by remember { mutableStateOf<Pair<() -> Unit, () -> Unit>?>(null) }
 
     LaunchedEffect(deviceId, page, refresh) {
+        loading = true
         while (true) {
             runCatching { withContext(Dispatchers.IO) { api.replies(deviceId, page) } }.onSuccess { replies = it }
+            loading = false
             delay(10_000)
         }
     }
@@ -173,7 +178,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             NeoButton(modifier = Modifier.fillMaxWidth(), onClick = {
                 send({ api.sendMessage(target, "bell", reply = allowReply, must = must) }) {}
             }) { Text("Bunyikan bel") }
-            OutlinedTextField(text, { text = it.take(300) }, label = { Text("Teks yang akan dibacakan") },
+            NeoField(text, { text = it.take(300) }, label = { Text("Teks yang akan dibacakan") },
                 modifier = Modifier.fillMaxWidth())
             NeoButton(color = Neo.Blue, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                 send({ api.sendMessage(target, "text", text.trim(), allowReply, must) }) { text = "" }
@@ -195,6 +200,10 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
     }
 
     Section("Balasan santri", Neo.Blue) {
+        LoadingBar(loading && replies != null)
+        if (replies == null) {
+            if (loading) SkeletonCards(2) else Text("Belum bisa memuat. Dicoba lagi otomatis.")
+        }
         val data = replies ?: return@Section
         data.optJSONObject("must")?.let { waiting ->
             Text("HP terkunci, menunggu balasan: ${waiting.getString("text")}")

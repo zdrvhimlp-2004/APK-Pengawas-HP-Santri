@@ -4,6 +4,10 @@ import com.pondok.pengawasan.ui.toEnd
 import com.pondok.pengawasan.ui.NeoDialog
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.SkeletonCards
+import com.pondok.pengawasan.ui.NeoCard
+import com.pondok.pengawasan.ui.ButtonRow
 import com.pondok.pengawasan.R
 import com.pondok.pengawasan.ui.OpenSection
 import com.pondok.pengawasan.ui.Symbol
@@ -22,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,12 +64,14 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
     var saveStatus by remember { mutableStateOf("Perubahan tersimpan otomatis.") }
     var saveFailed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var confirmDelete by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     BackHandler(onBack = onBack)
     LaunchedEffect(deviceId) { OpenSection.title = "" }
 
     LaunchedEffect(deviceId, reload) {
+        loading = true
         runCatching {
             withContext(Dispatchers.IO) { api.device(deviceId) }
         }.onSuccess { detail ->
@@ -74,6 +80,7 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
             if (pending == 0 && !saveFailed) rules = Rules.fromJson(detail.getJSONObject("rules"))
             message = ""
         }.onFailure { message = "Gagal memuat: ${it.message}" }
+        loading = false
     }
 
     /** Jalankan panggilan server, lalu tampilkan hasilnya. */
@@ -108,18 +115,24 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            NeoButton(color = Neo.Purple, onClick = onBack) { Symbol(R.drawable.ic_back); Text("Daftar HP") }
-            NeoButton(color = Neo.Blue, onClick = { reload++ }) { Text("Segarkan") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            NeoButton(compact = true, color = Neo.Purple, onClick = onBack) { Symbol(R.drawable.ic_back); Text("Daftar HP") }
+            NeoButton(compact = true, color = Neo.Blue, onClick = { reload++ }) { Text("Segarkan") }
         }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
 
+        LoadingBar((loading || busy) && device != null)
+        if (loading && device == null) SkeletonCards(4)
         val info = device ?: return@Column
         val (status, problem) = statusOf(info)
-        NameRow(info.getString("name"), status, problem)
-        IdentityText(info)
-        val current = info.optString("currentApp")
-        if (current.isNotEmpty()) Text("Terakhir membuka: $current")
+        NeoCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                NameRow(info.getString("name"), status, problem)
+                IdentityText(info)
+                val current = info.optString("currentApp")
+                if (current.isNotEmpty()) Text("Terakhir membuka: $current")
+            }
+        }
 
         // Tab 2 x 2 seperti di web.
         listOf(listOf("aturan" to "Aturan", "riwayat" to "Riwayat"), listOf("layar" to "Layar & Lokasi", "lain" to "Lainnya"))
@@ -135,12 +148,16 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
         if (tab == "lain") {
             Section("Nonaktifkan sementara", Neo.Pink) {
                 if (info.optBoolean("pauseWaiting")) Text("Menunggu HP santri menerima perintah...")
-                listOf("Sampai diaktifkan lagi" to -1, "30 menit" to 30, "1 jam" to 60, "3 jam" to 180,
-                    "12 jam" to 720, "Aktifkan lagi" to 0).forEach { (label, minutes) ->
-                    NeoButton(color = if (minutes == 0) Neo.Green else Neo.Purple, enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(), onClick = {
-                            run({ api.pause(deviceId, minutes) }) { reload++ }
-                        }) { Text(label) }
+                listOf(listOf("30 menit" to 30, "1 jam" to 60), listOf("3 jam" to 180, "12 jam" to 720),
+                    listOf("Sampai diaktifkan lagi" to -1), listOf("Aktifkan lagi" to 0)).forEach { pair ->
+                    ButtonRow {
+                        pair.forEach { (label, minutes) ->
+                            NeoButton(compact = true, color = if (minutes == 0) Neo.Green else Neo.Purple, enabled = !busy,
+                                modifier = Modifier.weight(1f), onClick = {
+                                    run({ api.pause(deviceId, minutes) }) { reload++ }
+                                }) { Text(label) }
+                        }
+                    }
                 }
             }
             Section("Identitas HP", Neo.Blue) {
@@ -148,21 +165,20 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
                 var owner by remember(info) { mutableStateOf(info.optString("owner")) }
                 IdentityText(info)
                 if (!info.isNull("code")) Text("Kode HP: ${info.getString("code")}")
-                OutlinedTextField(owner, { owner = it.take(60) }, label = { Text("Nama santri") },
+                NeoField(owner, { owner = it.take(60) }, label = { Text("Nama santri") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Nama HP") },
+                NeoField(name, { name = it.take(60) }, label = { Text("Nama HP") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 NeoButton(color = Neo.Green, enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
                     onClick = { run({ api.setIdentity(deviceId, name.trim(), owner.trim()) }) { reload++ } },
                 ) { Text("Simpan identitas") }
             }
             Section("Kelas & salin aturan", Neo.Orange) { ClassSection(api, deviceId, info) }
-            NeoButton(
-                color = Neo.Red,
-                enabled = !busy,
-                onClick = { confirmDelete = true },
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-            ) { Text("Hapus HP ini") }
+            Section("Hapus HP", Neo.Red) {
+                Text("Riwayat, screenshot, dan aturannya ikut terhapus.")
+                NeoButton(compact = true, color = Neo.Red, enabled = !busy, onClick = { confirmDelete = true },
+                    modifier = Modifier.fillMaxWidth()) { Text("Hapus HP ini") }
+            }
         } else if (tab == "layar") {
             LocationSection(api, deviceId, info)
             MediaSection(api, deviceId)
@@ -172,10 +188,10 @@ fun DeviceDetailScreen(api: ApiClient, deviceId: Int, onBack: () -> Unit) {
         } else {
             val apps = info.getJSONArray("apps").objects()
                 .map { AppItem(it.getString("label"), it.getString("package")) }
-            Text(
-                "$saveStatus HP santri mengambil aturan baru sekitar 1 menit saat layarnya menyala.",
-                color = if (saveFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
+            NeoCard(Modifier.fillMaxWidth(), color = if (saveFailed) Neo.Red else Neo.Cream) {
+                Text("$saveStatus HP santri mengambil aturan baru sekitar 1 menit saat layarnya menyala.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            }
             if (saveFailed) NeoButton(modifier = Modifier.toEnd(), onClick = { rules?.let { save(it) } }) { Text("Coba simpan lagi") }
             rules?.let { value -> RulesEditor(value, apps) { save(it) } }
         }
@@ -233,7 +249,7 @@ private fun ClassSection(api: ApiClient, deviceId: Int, info: JSONObject) {
         }
     }
 
-    OutlinedTextField(
+    NeoField(
         className, { className = it.take(30) }, label = { Text("Kelas HP ini") },
         singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )

@@ -3,7 +3,7 @@
 File ini mencatat **konsep dan alasan di baliknya**. Cara memasang dan memakai ada di [README.md](README.md).
 Kalau sebuah keputusan berubah, ubah juga di sini.
 
-Terakhir diperbarui: 31 Desember 2026 (APK 0.5).
+Terakhir diperbarui: 31 Desember 2026 (APK 0.7).
 
 ## 1. Tujuan
 
@@ -67,12 +67,15 @@ HP Santri  --laporan-->  Server  <--lihat dan atur--  Web admin / APK Ustadz
 Gaya **neo-brutalism**: garis hitam tebal, bayangan keras, warna cerah. Web dan APK dibuat sama.
 
 - Huruf: Lilita One untuk judul, Poppins untuk isi.
-- Logo perisai bercentang. **Tidak memakai gambar makhluk bernyawa.**
+- Saat memuat: kartu bayangan berkilau kalau data belum ada, garis berjalan kalau ganti halaman atau filter, titik memantul di tombol.
+- Logo perisai emas mengkilap bercentang; bentuknya sama di web, APK, dan ikon. **Tidak memakai gambar makhluk bernyawa.**
 - Semua simbol memakai SVG, bukan karakter biasa.
 - Putih hanya untuk tab dan kolom isian. Bagian dan tombol selalu berwarna.
 - Isi bagian memakai warna judulnya, tetapi lebih muda.
+- Semua isi berada di dalam kotak berjudul. Daftar dan pencariannya satu kotak yang selalu terbuka; pengaturan memakai bagian yang dibuka-tutup.
 - Awalnya semua bagian tertutup, dan hanya satu yang bisa terbuka.
-- Konfirmasi memakai popup sendiri. Menghapus HP, semua riwayat, dan semua peringatan harus mengetik dulu.
+- Tombol kembali di kiri atas. Dua tombol sejenis dipasang berdampingan.
+- Konfirmasi memakai popup sendiri. Menghapus HP, semua riwayat, dan semua peringatan, dan berhenti jadi HP Santri harus mengetik dulu.
 - Daftar bernomor, 10 per halaman, dan halamannya memakai angka.
 - Izin yang sudah diberikan berwarna hijau.
 - Popup peta memakai 95% layar tanpa digulung. Tombol tutup hanya di judul, dan tombol lain bertingkat dari pojok kiri bawah.
@@ -123,7 +126,7 @@ Jangan dibagikan: `data.db`, `kode.txt`, dan folder `media` serta `wa-auth`.
 ## 9. Status
 
 - Server dan panel web: tes otomatis lulus.
-- APK 0.5: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
+- APK 0.7: berhasil dibuat, tes logika dan lint lulus, **belum dicoba di HP sungguhan**.
 - WhatsApp belum dicoba dengan nomor asli, dan Gmail baru dicoba dengan server tiruan.
 
 Yang perlu dicoba pertama di HP: alarm suara, wajib balas, pelacakan langsung, dan tampilan baru.

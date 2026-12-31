@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,9 +33,9 @@ import java.util.TimeZone
 
 private val DAYS = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Ahd")
 
-/** Dipakai di HP santri (setelah PIN) dan di panel ustadz. */
+/** Dipakai di HP santri (setelah PIN) dan di panel ustadz. apps = null berarti masih dimuat. */
 @Composable
-fun RulesEditor(rules: Rules, apps: List<AppItem>, onChange: (Rules) -> Unit) {
+fun RulesEditor(rules: Rules, apps: List<AppItem>?, onChange: (Rules) -> Unit) {
     var siteQuery by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Section("Perlindungan", Neo.Yellow) {
@@ -169,8 +168,12 @@ fun RulesEditor(rules: Rules, apps: List<AppItem>, onChange: (Rules) -> Unit) {
 }
 
 @Composable
-private fun AppChecklist(apps: List<AppItem>, selected: Set<String>, onChange: (Set<String>) -> Unit) {
+private fun AppChecklist(apps: List<AppItem>?, selected: Set<String>, onChange: (Set<String>) -> Unit) {
     var query by remember { mutableStateOf("") }
+    if (apps == null) {
+        SkeletonCards()
+        return
+    }
     if (apps.isEmpty()) {
         Text("Daftar aplikasi belum ada.")
         return
@@ -191,7 +194,7 @@ private fun AppChecklist(apps: List<AppItem>, selected: Set<String>, onChange: (
 
 @Composable
 fun SearchField(value: String, label: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    NeoField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -256,7 +259,7 @@ private fun BlockModePicker(active: Boolean, onOff: () -> Unit, onCode: (String)
     }
     Text("Bisa dibuka 5 menit dengan sandi. Salah 2 kali: kamera depan memotret, dan santri diberi tahu di layar.")
     Text(if (active) "Sandi aktif." else "Sandi BELUM diatur.")
-    OutlinedTextField(code, { new -> code = new.filter { it in '0'..'9' }.take(8) },
+    NeoField(code, { new -> code = new.filter { it in '0'..'9' }.take(8) },
         label = { Text("Sandi 4-8 angka") }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -283,12 +286,12 @@ private fun ScheduleForm(editing: LockSchedule?, onCancel: () -> Unit, onSave: (
     var error by remember(editing) { mutableStateOf("") }
 
     if (editing != null) Text("Mengubah jadwal: ${editing.name}", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (Ngaji, Sholat, Tidur)") },
+    NeoField(name, { name = it.take(40) }, label = { Text("Nama (Ngaji, Sholat, Tidur)") },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(start, { start = it.take(5) }, label = { Text("Mulai 22:00") },
+        NeoField(start, { start = it.take(5) }, label = { Text("Mulai 22:00") },
             singleLine = true, modifier = Modifier.weight(1f))
-        OutlinedTextField(end, { end = it.take(5) }, label = { Text("Selesai 04:00") },
+        NeoField(end, { end = it.take(5) }, label = { Text("Selesai 04:00") },
             singleLine = true, modifier = Modifier.weight(1f))
     }
     DayPicker(days) { days = it }
@@ -317,7 +320,7 @@ private fun ScheduleForm(editing: LockSchedule?, onCancel: () -> Unit, onSave: (
 private fun SiteForm(editing: String?, onCancel: () -> Unit, onSave: (String) -> Unit) {
     var text by remember(editing) { mutableStateOf(editing ?: "") }
     var error by remember(editing) { mutableStateOf("") }
-    OutlinedTextField(text, { text = it }, label = { Text("contoh: situs.com") },
+    NeoField(text, { text = it }, label = { Text("contoh: situs.com") },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     NeoButton(modifier = Modifier.toEnd(), color = Neo.Green, onClick = {
@@ -370,13 +373,13 @@ private fun AlarmForm(editing: VoiceAlarm?, onCancel: () -> Unit, onSave: (Voice
     var error by remember(editing) { mutableStateOf("") }
 
     if (editing != null) Text("Mengubah alarm ${editing.time}", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(text, { text = it.take(300) }, label = { Text("Pesan yang dibacakan") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(time, { time = it.take(5) }, label = { Text("Jam alarm, contoh 04:15") },
+    NeoField(text, { text = it.take(300) }, label = { Text("Pesan yang dibacakan") }, modifier = Modifier.fillMaxWidth())
+    NeoField(time, { time = it.take(5) }, label = { Text("Jam alarm, contoh 04:15") },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     DayPicker(days) { days = it }
     SwitchRow("Ulangi sampai dimatikan di HP santri", forever) { forever = it }
     if (!forever) {
-        OutlinedTextField(count, { new -> count = new.filter { it in '0'..'9' }.take(3) },
+        NeoField(count, { new -> count = new.filter { it in '0'..'9' }.take(3) },
             label = { Text("Dibacakan berapa kali (1-100)") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
     }

@@ -36,6 +36,8 @@ import com.pondok.pengawasan.data.ApiClient
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.SkeletonCards
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.Pager
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +82,7 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
     var result by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("") } // kosong = semua jenis
+    var loading by remember { mutableStateOf(true) }
     var chooseType by remember { mutableStateOf(false) }
     var picked by remember(query, from, to, type) { mutableStateOf(emptySet<Long>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -102,6 +105,7 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
     }
 
     LaunchedEffect(deviceId, query, from, to, type, page, refresh) {
+        loading = true
         delay(300) // tunggu selesai mengetik
         runCatching {
             withContext(Dispatchers.IO) { api.history(deviceId, page, query, from?.timeInMillis, to?.timeInMillis, type) }
@@ -109,6 +113,7 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
             result = it
             message = ""
         }.onFailure { message = "Gagal memuat: ${it.message}" }
+        loading = false
     }
 
     Section("Riwayat, cari & filter", Neo.Yellow) {
@@ -169,6 +174,8 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
         }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
 
+        LoadingBar(loading && result != null)
+        if (loading && result == null) SkeletonCards()
         val data = result ?: return@Section
         Text("${data.getInt("total")} catatan")
         val pager = @Composable { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }

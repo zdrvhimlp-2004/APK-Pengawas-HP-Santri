@@ -75,7 +75,7 @@ Lokasi SDK ada di `local.properties`. Versi: Gradle 9.1.0, Android Gradle Plugin
 
 1. Pasang APK, buka, pilih **HP Santri**, ustadz membuat PIN.
 2. Izinkan notifikasi.
-3. Menu ustadz > **Buka pengaturan Aksesibilitas** > aktifkan "Pengawasan Santri".
+3. Menu ustadz > Izin aplikasi > **Aktifkan Aksesibilitas** > aktifkan "Pengawasan Santri".
    Android 13+: kalau sakelarnya abu-abu, buka Info aplikasi > titik tiga > **Izinkan setelan terbatas**.
 4. **Izinkan VPN**. Sebaiknya nyalakan juga "VPN selalu aktif" di Pengaturan VPN.
 5. **Hemat baterai**: set aplikasi ini ke "Tidak dibatasi". Xiaomi/Oppo/Vivo: izinkan juga "Autostart".
@@ -124,7 +124,7 @@ Lokasi SDK ada di `local.properties`. Versi: Gradle 9.1.0, Android Gradle Plugin
 
 ## Debugging dan hal kecil
 
-- Menu ustadz di HP santri > **Perbarui saat layar dinyalakan**: matikan lalu nyalakan layar, aturan baru
+- Menu ustadz di HP santri > Lainnya > **Perbarui saat layar nyala**: matikan lalu nyalakan layar, aturan baru
   langsung diambil.
 - **Perbarui lokasi sekarang** (tab Layar & Lokasi): HP menjawab pada sinkron berikutnya.
 - **Hapus HP** harus mengetik nama HP.

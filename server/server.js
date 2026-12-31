@@ -1337,6 +1337,9 @@ function webApp() {
     section.append(el('h2', { className: color }, head), el('div', { className: 'inner' }, children));
     return section;
   }
+  /** Kotak pembungkus berjudul yang selalu terbuka. */
+  const group = (title, color, ...children) => el('section', { className: 'panel fixed ' + color },
+    el('h2', { className: color }, title), el('div', { className: 'inner' }, children));
   const no = (number) => el('b', { className: 'no' }, String(number));
   /** Nomor urut yang berlanjut antar halaman (10 per halaman). */
   const numberAt = (page, index) => no((page - 1) * 10 + index + 1);
@@ -1394,13 +1397,43 @@ function webApp() {
   }
 
   /** Daftar dengan nomor halaman menempel di atas dan di bawahnya. */
+  /** Kartu bayangan berkilau, selama data belum ada. */
+  const skeletons = (count = 3) => Array.from({ length: count }, () => el('div', { className: 'skeleton' }, el('i'), el('i'), el('i')));
+  const loadingBox = (...children) => {
+    const box = el('div', { className: 'rows' }, children);
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-label', 'Memuat');
+    return box;
+  };
+  /** Tiga titik memantul, untuk tombol dan peta. */
+  const dots = () => {
+    const box = el('span', { className: 'dots' }, el('i'), el('i'), el('i'));
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-label', 'Memuat');
+    return box;
+  };
+
+  /** busy() dipanggil saat admin meminta data lain (halaman, cari, filter), failed() kalau gagal. */
   function paged() {
     const top = el('div');
     const bottom = el('div');
     const list = el('div', { className: 'rows' });
+    const bar = el('div', { className: 'loadbar' });
+    const node = el('div', { className: 'paged' }, bar, top, list, bottom);
+    let ready = false;
+    const busy = () => node.classList.add('busy');
+    list.replaceChildren(loadingBox(...skeletons()));
     return {
-      node: el('div', {}, top, list, bottom),
-      show(page, pages, items, emptyText, go) {
+      node,
+      busy,
+      failed() {
+        node.classList.remove('busy');
+        if (!ready) list.replaceChildren(empty('Belum bisa memuat data.'));
+      },
+      show(page, pages, items, emptyText, pick) {
+        const go = (n) => { busy(); pick(n); };
+        ready = true;
+        node.classList.remove('busy');
         list.replaceChildren(...(items.length ? items : [empty(emptyText)]));
         top.replaceChildren(pager(page, pages, go));
         bottom.replaceChildren(pager(page, pages, go));
@@ -1454,11 +1487,21 @@ function webApp() {
   /** Logo: perisai bercentang. Gambar tetap, bukan dari data. */
   function mascot() {
     const box = el('div', { className: 'mascot' });
-    box.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">'
-      + '<path d="M50 8 88 22v26c0 24-16 38-38 46C28 86 12 72 12 48V22Z" fill="#ffd93d" stroke="#141414" stroke-width="6" stroke-linejoin="round"/>'
-      + '<path d="M31 50l13 13 26-28" fill="none" stroke="#141414" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<path d="M31 50l13 13 26-28" fill="none" stroke="#7ee081" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<circle cx="72" cy="66" r="4" fill="#ff8fb1"/></svg>';
+    box.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs>'
+      + '<linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a1"/><stop offset=".45" stop-color="#ffd12e"/><stop offset="1" stop-color="#ff9a2b"/></linearGradient>'
+      + '<linearGradient id="lg-gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>'
+      + '<linearGradient id="lg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8f59a"/><stop offset="1" stop-color="#2fbf62"/></linearGradient>'
+      + '<clipPath id="lg-clip"><path d="M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5C28 87.5 11 73 11 48V21.5Z"/></clipPath></defs>'
+      + '<path d="M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5C28 87.5 11 73 11 48V21.5Z" fill="url(#lg-gold)"/>'
+      + '<path d="M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5Z" fill="#d96a00" opacity=".16"/>'
+      + '<path d="M50 15.5 81 27v21c0 20-13 32-31 39C32 80 19 68 19 48V27Z" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>'
+      + '<path d="M20.5 28 50 17 79.5 28v9C58 34 36 41 20.5 57Z" fill="url(#lg-gloss)"/>'
+      + '<path d="M25 63c2 5 5 9 9 12" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>'
+      + '<g clip-path="url(#lg-clip)"><path class="sheen" d="M-40 100-10 0H8L-22 100Z" fill="#fff" opacity=".6"/></g>'
+      + '<path d="M50 7 89 21.5v26.5c0 25-17 39.5-39 47.5C28 87.5 11 73 11 48V21.5Z" fill="none" stroke="#141414" stroke-width="6" stroke-linejoin="round"/>'
+      + '<path d="M32 51 45 64 69 37" fill="none" stroke="#141414" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M32 51 45 64 69 37" fill="none" stroke="url(#lg-green)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M32.500 48.500 45 61 68 35.500" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     return box;
   }
 
@@ -1515,6 +1558,7 @@ function webApp() {
     knownAlert = null;
     sessionStorage.removeItem('token');
     let info;
+    root.replaceChildren(el('div', { className: 'center' }, mascot(), dots()));
     try {
       info = await api('GET', '/api/setup');
     } catch (e) {
@@ -1529,6 +1573,8 @@ function webApp() {
       autocomplete: info.needed ? 'new-password' : 'current-password' });
     const repeat = el('input', { type: 'password', autocomplete: 'new-password', required: true });
     const code = el('input', { autocomplete: 'off', required: true });
+    const label = info.needed ? 'Buat akun' : 'Masuk';
+    const submit = el('button', { type: 'submit', className: 'wide' }, label);
     const form = el('form', { className: 'login' },
       mascot(),
       el('h1', {}, info.needed ? 'Buat akun admin' : 'Pengawasan Santri'),
@@ -1539,13 +1585,15 @@ function webApp() {
       field(info.needed ? 'Password (minimal 8 karakter)' : 'Password', password),
       info.needed ? field('Ulangi password', repeat) : null,
       info.needed && info.needCode ? field('Kode (isi file kode.txt di server)', code) : null,
-      el('button', { type: 'submit', className: 'wide' }, info.needed ? 'Buat akun' : 'Masuk'));
+      submit);
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (info.needed && password.value !== repeat.value) {
         toast('Password tidak sama', 'bad', 'login');
         return;
       }
+      submit.disabled = true;
+      submit.replaceChildren(dots());
       try {
         const data = { username: username.value, password: password.value };
         if (info.needed) data.code = code.value.trim();
@@ -1553,6 +1601,8 @@ function webApp() {
         sessionStorage.setItem('token', token);
         showList();
       } catch (e) {
+        submit.disabled = false;
+        submit.replaceChildren(label);
         toast(e.message, 'bad', 'login');
       }
     };
@@ -1565,7 +1615,7 @@ function webApp() {
     let page = 1;
     let ticket = 0;
     const bell = button([icon('bell'), 'Peringatan'], () => showAlerts(), 'yellow mini');
-    const stats = el('div', { className: 'stats' });
+    const stats = el('div', { className: 'stats' }, skeletons());
     const search = el('input', { type: 'search', placeholder: 'Cari santri, nama HP, merek, kelas, status...' });
     const list = paged();
     root.replaceChildren(
@@ -1576,7 +1626,9 @@ function webApp() {
           await api('POST', '/api/logout').catch(() => {});
           showLogin();
         }, 'purple')),
-      stats, button([icon('map'), 'Lihat semua letak HP di peta'], () => showAllPhones(), 'blue wide gap'), search, list.node);
+      group('Ringkasan', 'yellow', stats,
+        button([icon('map'), 'Lihat semua letak HP di peta'], () => showAllPhones(), 'blue wide gap')),
+      group('HP santri', 'blue', search, list.node));
 
     async function load() {
       const mineTicket = ++ticket;
@@ -1609,10 +1661,12 @@ function webApp() {
         }
         knownAlert = alerts.lastId;
       } catch (e) {
+        if (mineTicket !== ticket) return;
+        list.failed();
         if (mine === view) toast(e.message, 'bad', 'list');
       }
     }
-    search.oninput = debounce(() => { page = 1; load(); });
+    search.oninput = debounce(() => { page = 1; list.busy(); load(); });
     load();
     timer = setInterval(load, 30000);
   }
@@ -1640,10 +1694,11 @@ function webApp() {
     root.replaceChildren(
       button([icon('back'), 'Daftar HP'], () => showList(), 'purple'),
       el('header', {}, mascot(), el('h1', {}, 'Peringatan')),
-      search,
-      el('div', { className: 'actions gap-top' }, button('Centang semua di halaman ini', picks.toggleAll, 'purple'),
-        button('Hapus SEMUA peringatan', () => remove(true), 'pink')),
-      list.node, picks.button);
+      group('Semua peringatan', 'yellow', search,
+        el('div', { className: 'actions gap-top' }, button('Centang semua', picks.toggleAll, 'purple'),
+          button('Hapus SEMUA', () => remove(true), 'pink')),
+        list.node),
+      picks.button);
 
     async function load() {
       try {
@@ -1656,16 +1711,18 @@ function webApp() {
           numberAt(data.page, i), boxes[i], el('span', { className: 'grow' }, el('small', {}, time(a.time)), a.message))), 'Belum ada peringatan.',
         (n) => { page = n; load(); });
       } catch (e) {
+        list.failed();
         if (mine === view) toast(e.message, 'bad', 'alerts');
       }
     }
-    search.oninput = debounce(() => { page = 1; picks.clear(); load(); });
+    search.oninput = debounce(() => { page = 1; picks.clear(); list.busy(); load(); });
     load();
   }
 
   async function showSettings() {
     const mine = newView();
     let saved;
+    root.replaceChildren(button([icon('back'), 'Daftar HP'], () => showList(), 'purple'), loadingBox(...skeletons(4)));
     try {
       saved = await api('GET', '/api/settings');
     } catch (e) {
@@ -1807,7 +1864,7 @@ function webApp() {
 
   async function showDevice(id, tab = 'rules') {
     const mine = newView();
-    root.replaceChildren(empty('Memuat...'));
+    root.replaceChildren(button([icon('back'), 'Daftar HP'], () => showList(), 'purple'), loadingBox(...skeletons(4)));
     let device;
     let historyTotal;
     try {
@@ -1975,7 +2032,7 @@ function webApp() {
 
   /** Peta dengan tanda HP dan (kalau dinyalakan) tanda admin. points: [{ id, title, lat, lng, accuracy, time }] */
   function createMap(big) {
-    const area = el('div', { className: 'map' }, 'Memuat peta...');
+    const area = el('div', { className: 'map' }, el('div', { className: 'center' }, dots()));
     const info = el('p', { className: 'map-info' });
     const menu = el('div', { className: 'map-menu' });
     const node = el('div', { className: 'map-wrap' }, area, info, menu);
@@ -2195,6 +2252,7 @@ function webApp() {
             api('DELETE', '/api/replies/' + r.id).then(load, fail);
           }, 'pink mini'))), 'Belum ada balasan.', (n) => { page = n; load(); });
       } catch (e) {
+        list.failed();
         fail(e);
       }
     }
@@ -2295,6 +2353,7 @@ function webApp() {
     }
 
     async function show(item) {
+      viewer.replaceChildren(el('div', { className: 'center' }, dots()));
       try {
         const res = await fetch('/api/requests/' + item.id + '/file', { headers: { Authorization: 'Bearer ' + token } });
         if (!res.ok) throw new Error('File tidak ada atau sudah dihapus');
@@ -2305,6 +2364,7 @@ function webApp() {
           : el('video', { src: url, controls: true, autoplay: true, muted: true, playsInline: true }));
         viewer.scrollIntoView({ behavior: 'smooth' });
       } catch (e) {
+        viewer.replaceChildren();
         toast(e.message, 'bad', 'file');
       }
     }
@@ -2335,6 +2395,7 @@ function webApp() {
             button(r.status === 'menunggu' ? 'Batalkan' : 'Hapus', () => remove(r), 'pink mini')))),
         'Belum ada permintaan.', (n) => { page = n; load(); });
       } catch (e) {
+        list.failed();
         if (mine === view) toast(e.message, 'bad', 'live');
       }
     }
@@ -2403,6 +2464,7 @@ function webApp() {
       try {
         data = await api('GET', '/api/devices/' + device.id + '/history?' + query);
       } catch (e) {
+        if (ticket === latest) list.failed();
         toast(e.message, 'bad', 'history');
         return;
       }
@@ -2420,7 +2482,7 @@ function webApp() {
       'Belum ada riwayat.', (n) => { page = n; load(); });
     }
 
-    const filter = () => { page = 1; picks.clear(); load(); };
+    const filter = () => { page = 1; picks.clear(); list.busy(); load(); };
     search.oninput = debounce(filter);
     from.onchange = to.onchange = kind.onchange = filter;
     load();
@@ -2839,7 +2901,9 @@ const CSS = `
   .panel.green { background: #e1f9e2; } .panel.orange { background: #ffe8d1; } .panel.purple { background: #f0e6ff; }
   .panel > h2 { font-size: 1.25rem; border-radius: 15px; }
   .panel.open > h2 { border-bottom: 3px solid var(--ink); border-radius: 15px 15px 0 0; }
-  .panel:not(.open) > .inner { display: none; }
+  .panel:not(.open):not(.fixed) > .inner { display: none; }
+  .panel.fixed > h2 { padding: 12px 16px; border-bottom: 3px solid var(--ink); border-radius: 15px 15px 0 0; }
+  .panel.fixed .stats { margin-bottom: 12px; } .panel.fixed button.gap { margin-bottom: 0; }
   button.head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 12px 16px;
                 background: none; border: 0; box-shadow: none; font: inherit; text-align: left; border-radius: 15px; }
   button.head::after { content: ''; flex: none; width: 24px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4v16M4 12h16' stroke='%23141414' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -2872,7 +2936,7 @@ const CSS = `
   .title-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
   .title-row > strong, .title-row > h1 { min-width: 0; }
   .title-row > .badge { flex: 0 1 auto; max-width: 45%; line-height: 1.35; border-radius: 12px; overflow-wrap: normal; }
-  .hero { margin-bottom: 18px; }
+  .hero { margin-bottom: 18px; padding: 12px 14px; background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; box-shadow: var(--shadow); }
 
   .pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 12px 0; }
   button.num { min-width: 38px; min-height: 38px; padding: 4px 8px; background: var(--yellow); border-radius: 10px; box-shadow: 2px 2px 0 var(--ink); }
@@ -2974,7 +3038,27 @@ const CSS = `
   .empty { padding: 18px; text-align: center; font-weight: 600; background: var(--cream); border: 3px dashed var(--ink); border-radius: 18px; }
   .small { font-size: 13px; font-weight: 400; margin: 4px 0; }
 
-  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  .skeleton { position: relative; overflow: hidden; display: grid; gap: 10px; padding: 16px 14px; background: var(--cream);
+    border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); }
+  .skeleton i { height: 12px; border-radius: 6px; background: #e8d48a; } .skeleton i:nth-child(1) { height: 18px; width: 55%; }
+  .skeleton i:nth-child(2) { width: 80%; } .skeleton i:nth-child(3) { width: 40%; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.8) 50%, transparent 80%); animation: sweep 1.3s infinite; }
+  .stats .skeleton { padding: 12px 8px; }
+  .loadbar { position: relative; height: 6px; margin: 8px 0 2px; border-radius: 3px; overflow: hidden; }
+  .busy > .loadbar { background: #e8d48a; }
+  .busy > .loadbar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 3px; background: var(--ink); animation: slide 1s infinite ease-in-out; }
+  .paged > .rows { transition: opacity .15s; } .busy > .rows { opacity: .45; }
+  .dots { display: inline-flex; gap: 6px; align-items: center; height: 22px; }
+  .dots i { width: 13px; height: 13px; border: 2px solid var(--ink); border-radius: 50%; background: var(--yellow); animation: hop .8s infinite ease-in-out; }
+  .dots i:nth-child(2) { background: var(--pink); animation-delay: .13s; } .dots i:nth-child(3) { background: var(--blue); animation-delay: .26s; }
+  .center { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 160px; height: 100%; }
+  .sheen { animation: sheen 5s infinite ease-in-out; }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @keyframes hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-7px); } }
+  @keyframes sheen { 0%, 60% { transform: none; } 85%, 100% { transform: translateX(145px); } }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } .skeleton::after, .loadbar::after, .dots i, .sheen { animation: none !important; } }
 `;
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Lilita+One&family=Poppins:wght@400;600&display=swap';

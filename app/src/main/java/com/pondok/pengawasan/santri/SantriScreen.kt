@@ -6,8 +6,11 @@ import com.pondok.pengawasan.ui.Symbol
 import com.pondok.pengawasan.ui.NeoDialog
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingDots
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.Section
+import com.pondok.pengawasan.ui.Group
+import com.pondok.pengawasan.ui.ButtonRow
 import com.pondok.pengawasan.ui.Mascot
 import android.Manifest
 import android.annotation.SuppressLint
@@ -29,7 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,15 +77,15 @@ fun SantriHomeScreen(protectionOn: Boolean, onUstadzMenu: () -> Unit) {
         val off = store.disabledRemainingMs()
         if (off > 0) Text("Pengawasan dinonaktifkan sementara, ${offText(off)}.")
         if (schedule != null) Text("Sekarang jam terkunci: ${schedule.name}, sampai ${schedule.end}")
-        Text(
-            "Yang dilihat pondok: LOKASI HP ini (kalau HP dicari, dikirim tiap 10 detik), merek/model dan baterai HP, nama aplikasi yang dibuka, dan nama situs (bukan link " +
+        Group("Yang dilihat pondok", Neo.Blue) { Text(
+            "LOKASI HP ini (kalau HP dicari, dikirim tiap 10 detik), merek/model dan baterai HP, nama aplikasi yang dibuka, dan nama situs (bukan link " +
                 "lengkap) kalau VPN aktif. Screenshot atau video layar hanya kalau kamu mengizinkan. " +
                 "Kamera depan hanya memotret kalau sandi aplikasi terblokir atau PIN ustadz salah 2 kali (ada peringatan di layarnya). " +
                 "Ketikan dan suara TIDAK direkam. Telepon, SMS, dan panggilan darurat selalu bisa dipakai."
-        )
+        ) }
         var auto by remember { mutableStateOf(store.autoScreenshot) }
-        if (auto) {
-            Text("Screenshot otomatis: DIIZINKAN. Ustadz bisa mengambil layar tanpa bertanya.")
+        if (auto) Group("Screenshot otomatis", Neo.Pink) {
+            Text("DIIZINKAN. Ustadz bisa mengambil layar tanpa bertanya.")
             // Sengaja tanpa PIN: ini izin milik santri.
             NeoButton(
                 color = Neo.Pink,
@@ -118,7 +121,7 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
     var pauseLeft by remember { mutableLongStateOf(store.pauseRemainingMs()) }
     var vpnAllowed by remember { mutableStateOf(VpnService.prepare(context) == null) }
     var confirmReset by remember { mutableStateOf(false) }
-    val apps by produceState(emptyList<AppItem>()) {
+    val apps by produceState<List<AppItem>?>(null) {
         value = withContext(Dispatchers.Default) { InstalledApps.load(context) }
     }
     val vpnConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -203,37 +206,19 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        NeoButton(modifier = Modifier.toEnd(), color = Neo.Purple, onClick = onClose) { Symbol(R.drawable.ic_back); Text("Kunci & kembali") }
+        NeoButton(compact = true, color = Neo.Purple, onClick = onClose) {
+            Symbol(R.drawable.ic_back)
+            Text("Kunci & kembali")
+        }
         StatusCard(protectionOn)
 
-        Section("Nonaktifkan sementara", if (offLeft > 0) Neo.Pink else Neo.Purple) {
-            if (offLeft > 0) {
-                Text("Sedang nonaktif, ${offText(offLeft)}.")
-                NeoButton(color = Neo.Green, modifier = Modifier.fillMaxWidth(), onClick = {
-                    store.enable()
-                    applyStatus()
-                }) { Text("Aktifkan lagi sekarang") }
-            } else {
-                Text("Blokir dan pengiriman data berhenti. Ustadz mendapat peringatan.")
-                listOf("Sampai diaktifkan lagi" to -1, "30 menit" to 30, "1 jam" to 60, "3 jam" to 180,
-                    "12 jam" to 720).forEach { (label, minutes) ->
-                    NeoButton(color = Neo.Purple, modifier = Modifier.fillMaxWidth(), onClick = {
-                        store.disable(if (minutes < 0) -1L else minutes * 60_000L)
-                        applyStatus()
-                    }) { Text(label) }
-                }
+        val allAllowed = protectionOn && vpnAllowed && batteryFree && locationOk && cameraOk
+        Section("Izin aplikasi", if (allAllowed) Neo.Green else Neo.Yellow) {
+            Text(if (allAllowed) "Semua izin sudah aktif." else "Ketuk yang kuning sampai semuanya hijau.")
+            PermitButton(protectionOn, "Aksesibilitas aktif", "Aktifkan Aksesibilitas") {
+                openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             }
-        }
-
-        NeoButton(
-            color = if (protectionOn) Neo.Green else Neo.Yellow,
-            onClick = { openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            modifier = Modifier.fillMaxWidth(),
-        ) { if (protectionOn) Symbol(R.drawable.ic_check); Text(if (protectionOn) "Aksesibilitas sudah aktif" else "Buka pengaturan Aksesibilitas") }
-
-        NeoButton(
-            color = if (vpnAllowed) Neo.Green else Neo.Yellow,
-            onClick = {
+            PermitButton(vpnAllowed, "VPN diizinkan", "Izinkan VPN (untuk situs)") {
                 val intent = VpnService.prepare(context)
                 if (intent == null) {
                     vpnAllowed = true
@@ -242,71 +227,56 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
                     store.pause()
                     vpnConsent.launch(intent)
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { if (vpnAllowed) Symbol(R.drawable.ic_check); Text(if (vpnAllowed) "VPN sudah diizinkan" else "Izinkan VPN (untuk situs)") }
-
-        NeoButton(
-            color = if (batteryFree) Neo.Green else Neo.Yellow,
-            onClick = { askBattery() },
-            modifier = Modifier.fillMaxWidth(),
-        ) { if (batteryFree) Symbol(R.drawable.ic_check); Text(if (batteryFree) "Tanpa batasan sudah aktif" else "Izinkan jalan di latar belakang") }
-        if (!batteryFree) {
-            Text("Baterai masih dibatasi: Android bisa menunda atau mematikan aplikasi ini.",
-                style = MaterialTheme.typography.bodySmall)
-        }
-
-        NeoButton(color = Neo.Purple, 
-            onClick = {
-                if (pauseLeft > 0) store.resume() else store.pause()
-                pauseLeft = store.pauseRemainingMs()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                if (pauseLeft > 0) "Akhiri jeda (sisa %d:%02d)".format(pauseLeft / 60000, pauseLeft / 1000 % 60)
-                else "Jeda blokir 10 menit"
-            )
-        }
-
-        NeoButton(color = if (locationOk) Neo.Green else Neo.Yellow, onClick = ::askLocation,
-            modifier = Modifier.fillMaxWidth()) {
-            if (locationOk) Symbol(R.drawable.ic_check)
-            Text(
-                if (locationOk) "Lokasi sudah diizinkan"
-                else "Izinkan lokasi (tekan 2x, pilih sepanjang waktu)"
-            )
-        }
-
-        NeoButton(
-            color = if (cameraOk) Neo.Green else Neo.Yellow,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
+            }
+            PermitButton(batteryFree, "Baterai tanpa batasan", "Izinkan jalan di latar belakang") { askBattery() }
+            PermitButton(locationOk, "Lokasi diizinkan", "Izinkan lokasi") { askLocation() }
+            if (!locationOk) {
+                Text("Lokasi: ketuk 2 kali, lalu pilih \"Izinkan sepanjang waktu\".", style = MaterialTheme.typography.bodySmall)
+            }
+            PermitButton(cameraOk, "Kamera diizinkan", "Izinkan kamera (sandi salah)") {
                 store.pause()
                 cameraAsk.launch(Manifest.permission.CAMERA)
-            },
-        ) { if (cameraOk) Symbol(R.drawable.ic_check); Text(if (cameraOk) "Kamera sudah diizinkan" else "Izinkan kamera (foto saat sandi salah)") }
+            }
+        }
 
         ServerSection(store, connected) { connected = it }
 
-        var wake by remember { mutableStateOf(store.syncOnWake) }
-        NeoButton(
-            color = if (wake) Neo.Green else Neo.Purple,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                wake = !wake
-                store.syncOnWake = wake
-                if (wake) GuardService.start(context)
-            },
-        ) { Text(if (wake) "Perbarui saat layar dinyalakan: AKTIF" else "Perbarui saat layar dinyalakan: mati") }
-        Text(
-            "Untuk uji coba: matikan layar sebentar lalu nyalakan, aturan baru langsung diambil.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Section("Jeda & nonaktifkan", if (offLeft > 0) Neo.Pink else Neo.Purple) {
+            Text("Jeda blokir sebentar, misalnya untuk membuka Pengaturan.")
+            NeoButton(compact = true, color = Neo.Yellow, modifier = Modifier.fillMaxWidth(), onClick = {
+                if (pauseLeft > 0) store.resume() else store.pause()
+                pauseLeft = store.pauseRemainingMs()
+            }) {
+                Text(
+                    if (pauseLeft > 0) "Akhiri jeda (sisa %d:%02d)".format(pauseLeft / 60000, pauseLeft / 1000 % 60)
+                    else "Jeda blokir 10 menit"
+                )
+            }
+            if (offLeft > 0) {
+                Text("Pengawasan sedang nonaktif, ${offText(offLeft)}.")
+                NeoButton(compact = true, color = Neo.Green, modifier = Modifier.fillMaxWidth(), onClick = {
+                    store.enable()
+                    applyStatus()
+                }) { Text("Aktifkan lagi sekarang") }
+            } else {
+                Text("Nonaktifkan pengawasan: blokir dan pengiriman data berhenti. Ustadz mendapat peringatan.")
+                fun disable(minutes: Int) {
+                    store.disable(if (minutes < 0) -1L else minutes * 60_000L)
+                    applyStatus()
+                }
+                listOf(listOf("30 menit" to 30, "1 jam" to 60), listOf("3 jam" to 180, "12 jam" to 720),
+                    listOf("Sampai diaktifkan lagi" to -1)).forEach { pair ->
+                    ButtonRow {
+                        pair.forEach { (label, minutes) ->
+                            NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.weight(1f),
+                                onClick = { disable(minutes) }) { Text(label) }
+                        }
+                    }
+                }
+            }
+        }
 
-        if (connected) {
-            Text("Aturan HP ini sekarang diatur dari panel Ustadz.")
-        } else {
+        if (!connected) {
             RulesEditor(rules, apps) {
                 rules = it
                 store.rules = it
@@ -315,17 +285,37 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
             }
         }
 
-        NeoButton(color = Neo.Purple, 
-            onClick = { confirmReset = true },
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-        ) { Text("Berhenti jadi HP Santri") }
+        var wake by remember { mutableStateOf(store.syncOnWake) }
+        Section("Lainnya", Neo.Pink) {
+            Text("Ambil aturan baru setiap layar dinyalakan (untuk uji coba).")
+            NeoButton(compact = true, color = if (wake) Neo.Green else Neo.Purple, modifier = Modifier.fillMaxWidth(), onClick = {
+                wake = !wake
+                store.syncOnWake = wake
+                if (wake) GuardService.start(context)
+            }) {
+                if (wake) Symbol(R.drawable.ic_check)
+                Text(if (wake) "Perbarui saat layar nyala: aktif" else "Perbarui saat layar nyala: mati")
+            }
+            Text("Matikan pengawasan dan lepas HP ini dari server.")
+            NeoButton(compact = true, color = Neo.Red, modifier = Modifier.fillMaxWidth(),
+                onClick = { confirmReset = true }) { Text("Berhenti jadi HP Santri") }
+        }
         if (confirmReset) {
             NeoDialog("Berhenti jadi HP Santri?", "Pengawasan di HP ini dimatikan dan sambungan ke server dihapus.",
-                ok = "Ya, berhenti", onDismiss = { confirmReset = false }) {
+                ok = "Ya, berhenti", typed = "BERHENTI", onDismiss = { confirmReset = false }) {
                 confirmReset = false
                 onResetMode()
             }
         }
+    }
+}
+
+/** Tombol izin: hijau bercentang kalau sudah diizinkan, kuning kalau belum. */
+@Composable
+private fun PermitButton(allowed: Boolean, done: String, ask: String, onClick: () -> Unit) {
+    NeoButton(compact = true, color = if (allowed) Neo.Green else Neo.Yellow, modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        if (allowed) Symbol(R.drawable.ic_check)
+        Text(if (allowed) done else ask)
     }
 }
 
@@ -341,63 +331,74 @@ private fun ServerSection(store: RulesStore, connected: Boolean, onConnected: (B
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
-    Text("Server pondok", style = MaterialTheme.typography.titleMedium)
-    if (connected) {
-        Text("Tersambung ke ${store.serverUrl}")
-        if (message.isNotEmpty()) Text(message)
-        NeoButton(modifier = Modifier.toEnd(), enabled = !busy, onClick = {
-            busy = true
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) { Sync.run(context) }
-                message = if (ok) "Sinkron berhasil" else "Gagal sinkron. Cek internet/server."
-                busy = false
+    var confirmCut by remember { mutableStateOf(false) }
+
+    Section("Server pondok", if (connected) Neo.Green else Neo.Blue) {
+        if (connected) {
+            Text("Tersambung ke ${store.serverUrl}. Aturan HP ini diatur dari panel Ustadz.")
+            if (message.isNotEmpty()) Text(message)
+            ButtonRow {
+                NeoButton(compact = true, color = Neo.Red, modifier = Modifier.weight(1f),
+                    onClick = { confirmCut = true }) { Text("Putuskan") }
+                NeoButton(compact = true, modifier = Modifier.weight(1f), enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { Sync.run(context) }
+                        message = if (ok) "Sinkron berhasil" else "Gagal sinkron. Cek internet/server."
+                        busy = false
+                    }
+                }) { if (busy) LoadingDots() else Text("Sinkronkan") }
             }
-        }) { Text("Sinkron sekarang") }
-        NeoButton(modifier = Modifier.toEnd(), color = Neo.Purple, onClick = {
+            return@Section
+        }
+
+        NeoField(url, { url = it }, label = { Text("Alamat server (https://...)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        NeoField(username, { username = it }, label = { Text("ID admin (server)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        NeoField(password, { password = it }, label = { Text("Password admin (server)") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth())
+        NeoField(owner, { owner = it.take(60) }, label = { Text("Nama santri pemilik HP") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        NeoField(name, { name = it.take(60) }, label = { Text("Nama HP (misal: HP Ahmad)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+        NeoButton(modifier = Modifier.toEnd(), enabled = !busy && url.isNotBlank() && username.isNotBlank() && password.isNotEmpty() && name.isNotBlank(), onClick = {
+            busy = true
+            message = ""
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val api = ApiClient(url)
+                        api.login(username, password)
+                        val token = api.registerDevice(
+                            name.trim(), owner.trim(), store.rules, PhoneInfo.id(context), PhoneInfo.details(context),
+                        )
+                        runCatching { api.logout() }
+                        store.serverUrl = api.baseUrl
+                        store.deviceToken = token
+                        store.sentAppsHash = 0
+                        Sync.schedule(context)
+                        Sync.run(context)
+                    }
+                }
+                busy = false
+                password = ""
+                result.onSuccess { onConnected(true) }
+                    .onFailure { message = "Gagal: ${it.message}" }
+            }
+        }) { if (busy) LoadingDots() else Text("Sambungkan HP ini") }
+    }
+    if (confirmCut) {
+        NeoDialog("Putuskan dari server?", "Ustadz tidak bisa lagi memantau atau mengatur HP ini sampai disambungkan lagi.",
+            ok = "Ya, putuskan", onDismiss = { confirmCut = false }) {
+            confirmCut = false
             store.disconnect()
             EventLog.clear(context)
             Sync.cancel(context)
             message = ""
             onConnected(false)
-        }) { Text("Putuskan dari server") }
-        return
-    }
-
-    OutlinedTextField(url, { url = it }, label = { Text("Alamat server (https://...)") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(username, { username = it }, label = { Text("ID admin (server)") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(password, { password = it }, label = { Text("Password admin (server)") },
-        singleLine = true, visualTransformation = PasswordVisualTransformation(),
-        modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(owner, { owner = it.take(60) }, label = { Text("Nama santri pemilik HP") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(name, { name = it.take(60) }, label = { Text("Nama HP (misal: HP Ahmad)") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
-    NeoButton(modifier = Modifier.toEnd(), enabled = !busy && url.isNotBlank() && username.isNotBlank() && password.isNotEmpty() && name.isNotBlank(), onClick = {
-        busy = true
-        message = ""
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val api = ApiClient(url)
-                    api.login(username, password)
-                    val token = api.registerDevice(
-                        name.trim(), owner.trim(), store.rules, PhoneInfo.id(context), PhoneInfo.details(context),
-                    )
-                    runCatching { api.logout() }
-                    store.serverUrl = api.baseUrl
-                    store.deviceToken = token
-                    store.sentAppsHash = 0
-                    Sync.schedule(context)
-                    Sync.run(context)
-                }
-            }
-            busy = false
-            password = ""
-            result.onSuccess { onConnected(true) }
-                .onFailure { message = "Gagal: ${it.message}" }
         }
-    }) { Text("Sambungkan HP ini") }
+    }
 }

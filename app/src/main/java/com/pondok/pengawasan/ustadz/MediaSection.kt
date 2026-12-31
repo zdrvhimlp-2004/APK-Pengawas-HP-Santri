@@ -33,6 +33,9 @@ import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.Section
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.LoadingDots
+import com.pondok.pengawasan.ui.SkeletonCards
 import com.pondok.pengawasan.ui.Pager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,12 +59,16 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
     var refresh by remember { mutableStateOf(0) }
     var deleting by remember { mutableStateOf(0L) }
     var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var opening by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Pair<Boolean, File>?>(null) } // (video?, file)
 
     LaunchedEffect(deviceId, page, refresh) {
+        loading = true
         while (true) {
             runCatching { withContext(Dispatchers.IO) { api.captureRequests(deviceId, page) } }
                 .onSuccess { result = it }
+            loading = false
             delay(10_000)
         }
     }
@@ -89,6 +96,7 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
         }
         if (message.isNotEmpty()) Text(message)
 
+        if (opening) LoadingDots()
         shown?.let { (video, file) ->
             if (video) {
                 AndroidView(
@@ -114,6 +122,10 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
         }
 
         val data = result
+        LoadingBar(loading && data != null)
+        if (data == null) {
+            if (loading) SkeletonCards() else Text("Belum bisa memuat. Dicoba lagi otomatis.")
+        }
         val pager = @Composable { if (data != null) Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
         pager()
         data?.getJSONArray("requests")?.objects().orEmpty().forEachIndexed { index, item ->
@@ -137,12 +149,14 @@ fun MediaSection(api: ApiClient, deviceId: Int) {
                     NeoButton(color = Neo.Blue, onClick = {
                         scope.launch {
                             shown = null
+                            opening = true
                             runCatching {
                                 withContext(Dispatchers.IO) {
                                     File(context.cacheDir, "lihat-${item.getLong("id")}")
                                         .apply { writeBytes(api.downloadCapture(item.getLong("id"))) }
                                 }
                             }.onSuccess { shown = video to it }.onFailure { message = "Gagal: ${it.message}" }
+                            opening = false
                         }
                     }) { Text("Lihat") }
                 }

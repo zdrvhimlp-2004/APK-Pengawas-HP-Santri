@@ -18,7 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -114,7 +114,7 @@ class UnlockActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            OutlinedTextField(
+            NeoField(
                 value = code,
                 onValueChange = { new -> code = new.filter { it in '0'..'9' }.take(8) },
                 label = { Text("Sandi angka") },

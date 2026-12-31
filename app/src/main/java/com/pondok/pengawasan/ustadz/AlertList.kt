@@ -23,6 +23,10 @@ import com.pondok.pengawasan.data.ApiClient
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingBar
+import com.pondok.pengawasan.ui.SkeletonCards
+import com.pondok.pengawasan.ui.Group
+import com.pondok.pengawasan.ui.ButtonRow
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.NeoDialog
 import com.pondok.pengawasan.ui.Pager
@@ -40,6 +44,7 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
     var page by remember { mutableStateOf(1) }
     var result by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
 
     var picked by remember(query) { mutableStateOf(emptySet<Long>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -75,25 +80,31 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
     }
 
     LaunchedEffect(query, page, refresh) {
+        loading = true
         delay(300)
         runCatching { withContext(Dispatchers.IO) { api.alertPage(page, query) } }
             .onSuccess { result = it; message = "" }
             .onFailure { message = "Gagal memuat: ${it.message}" }
+        loading = false
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Group("Semua peringatan", Neo.Yellow) {
         SearchField(query, "Cari peringatan") { query = it; page = 1 }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
-        val data = result ?: return@Column
+        LoadingBar(loading && result != null)
+        if (loading && result == null) SkeletonCards()
+        val data = result ?: return@Group
         val pager = @Composable { Pager(data.getInt("page"), data.getInt("pages")) { page = it } }
         val alerts = data.getJSONArray("alerts").objects()
         val ids = alerts.map { it.getLong("id") }.toSet()
         if (ids.isNotEmpty()) {
-            NeoButton(modifier = Modifier.fillMaxWidth(), color = Neo.Purple, onClick = {
-                picked = if (picked.containsAll(ids)) picked - ids else picked + ids
-            }) { Text("Centang semua di halaman ini") }
-            NeoButton(modifier = Modifier.fillMaxWidth(), color = Neo.Pink, onClick = { askAll = true }) {
-                Text("Hapus SEMUA peringatan")
+            ButtonRow {
+                NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Purple, onClick = {
+                    picked = if (picked.containsAll(ids)) picked - ids else picked + ids
+                }) { Text("Centang semua") }
+                NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Pink, onClick = { askAll = true }) {
+                    Text("Hapus SEMUA")
+                }
             }
         }
         pager()

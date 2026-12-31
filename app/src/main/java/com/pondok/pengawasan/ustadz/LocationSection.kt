@@ -33,6 +33,7 @@ import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.MapPoint
 import com.pondok.pengawasan.ui.Neo
 import com.pondok.pengawasan.ui.NeoButton
+import com.pondok.pengawasan.ui.LoadingDots
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.NeoLink
 import com.pondok.pengawasan.ui.PhoneMap
@@ -124,7 +125,7 @@ fun LocationSection(api: ApiClient, deviceId: Int, info: JSONObject) {
 fun AllPhonesDialog(api: ApiClient, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf<List<JSONObject>?>(null) }
-    var message by remember { mutableStateOf("Memuat...") }
+    var message by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { withContext(Dispatchers.IO) { api.locations() } }
@@ -146,6 +147,7 @@ fun AllPhonesDialog(api: ApiClient, onDismiss: () -> Unit) {
             }
             Box(Modifier.fillMaxWidth().height(3.dp).background(Neo.Ink))
             if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            if (devices == null && message.isEmpty()) LoadingDots(Modifier.padding(start = 16.dp))
             val list = devices.orEmpty()
             PhoneMap(
                 list.map {

@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.pondok.pengawasan.ui.NeoField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,7 +134,7 @@ class ReplyActivity : ComponentActivity() {
                     Messenger.replay(this@ReplyActivity, message)
                 }) { Text("Putar lagi pesannya") }
             }
-            OutlinedTextField(reply, { reply = it.take(300) }, label = { Text("Balasanmu") },
+            NeoField(reply, { reply = it.take(300) }, label = { Text("Balasanmu") },
                 modifier = Modifier.fillMaxWidth())
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             NeoButton(color = Neo.Green, enabled = !busy && reply.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {

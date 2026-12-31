@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,23 @@ import kotlinx.coroutines.delay
 /** Hanya satu bagian yang terbuka: membuka yang lain menutup yang ini. */
 object OpenSection {
     var title by mutableStateOf("")
+}
+
+/** Kotak pembungkus berjudul yang selalu terbuka, gayanya sama dengan Section. */
+@Composable
+fun Group(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
+    NeoCard(Modifier.fillMaxWidth().padding(top = 8.dp), color = lerp(color, Color.White, 0.72f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth().background(color).padding(horizontal = 16.dp, vertical = 12.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Neo.Ink))
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** Tombol berdampingan kiri dan kanan (beri weight(1f) pada tiap tombol). */
+@Composable
+fun ButtonRow(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 /** Bagian yang dibuka-tutup dengan mengetuk judulnya. Awalnya tertutup, dan isinya berwarna lebih muda dari judulnya. */
