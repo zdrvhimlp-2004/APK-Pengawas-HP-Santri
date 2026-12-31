@@ -1,0 +1,17 @@
+{
+  "name": "pengawasan-santri-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server dan panel admin Pengawasan Santri",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset-akun": "node server.js --reset-akun"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "dependencies": {
+    "baileys": "^7.3.1"
+  }
+}
