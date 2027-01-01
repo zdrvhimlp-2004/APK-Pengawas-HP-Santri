@@ -101,7 +101,8 @@ if (!db.prepare('PRAGMA table_info(devices)').all().some((c) => c.name === 'paus
 
 for (const [table, column, type] of [['messages', 'reply', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'reply_until', 'INTEGER'],
   ['devices', 'pause_cmd', 'INTEGER'], ['devices', 'pause_cmd_id', 'INTEGER'],
-  ['messages', 'must', 'INTEGER NOT NULL DEFAULT 0'], ['devices', 'must_reply', 'TEXT'],
+  ['messages', 'must', 'INTEGER NOT NULL DEFAULT 0'], ['messages', 'volume', 'INTEGER NOT NULL DEFAULT 100'],
+  ['devices', 'must_reply', 'TEXT'],
   ['replies', 'kind', "TEXT NOT NULL DEFAULT 'reply'"], ['replies', 'uid', 'TEXT'],
   ['devices', 'track_wait', 'INTEGER'], ['devices', 'track_until', 'INTEGER'],
   ['devices', 'hwid', 'TEXT'], ['devices', 'info', 'TEXT'], ['devices', 'owner', "TEXT NOT NULL DEFAULT ''"]]) {
@@ -642,7 +643,7 @@ const MESSAGE_LABEL = { text: 'Pesan teks', voice: 'Pesan suara', bell: 'Bel' };
 
 const pendingMessages = (deviceId) => {
   cleanMessages();
-  return db.prepare('SELECT id, kind, text, reply, must FROM messages WHERE device_id = ? ORDER BY id LIMIT 10').all(deviceId);
+  return db.prepare('SELECT id, kind, text, reply, must, volume FROM messages WHERE device_id = ? ORDER BY id LIMIT 10').all(deviceId);
 };
 
 /** Pesan yang tidak diambil HP dalam 1 jam dibuang, supaya tidak berbunyi mendadak keesokan harinya. */
@@ -654,20 +655,24 @@ function cleanMessages() {
   }
 }
 
+/** Keras suara di HP santri, 10-100 persen. Kosong (panel/APK lama) = 100. */
+const volumeOf = (value) => Math.min(100, Math.max(10, Math.round(Number(value)) || 100));
+
 /** options.must = santri wajib membalas: HP terkunci sampai dibalas (telepon, SMS, dan darurat tetap bisa). */
 function addMessage(deviceId, kind, textValue, file, options = {}) {
   cleanMessages();
   if (db.prepare('SELECT COUNT(*) AS n FROM messages WHERE device_id = ?').get(deviceId).n >= 10) {
     throw new HttpError(409, 'Masih ada 10 pesan yang belum diterima HP');
   }
-  const result = db.prepare('INSERT INTO messages (device_id, kind, text, file, created, reply, must) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(deviceId, kind, textValue, file, Date.now(), options.reply || options.must ? 1 : 0, options.must ? 1 : 0);
+  const result = db.prepare('INSERT INTO messages (device_id, kind, text, file, created, reply, must, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(deviceId, kind, textValue, file, Date.now(), options.reply || options.must ? 1 : 0, options.must ? 1 : 0,
+      volumeOf(options.volume));
   addStatus(deviceId, `${MESSAGE_LABEL[kind]} dikirim${textValue ? ': ' + textValue.slice(0, 60) : ''}`);
   return { id: Number(result.lastInsertRowid) };
 }
 
 function sendMessage(device, body) {
-  const options = { reply: body.reply === true, must: body.must === true };
+  const options = { reply: body.reply === true, must: body.must === true, volume: body.volume };
   if (body.kind === 'bell') return addMessage(device.id, 'bell', '', null, options);
   if (body.kind === 'text') return addMessage(device.id, 'text', text(body.text, 'pesan', 300), null, options);
   throw bad('Jenis pesan tidak valid');
@@ -780,7 +785,7 @@ function messageDone(device, id) {
   if (row.reply) db.prepare('UPDATE devices SET reply_until = ? WHERE id = ?').run(Date.now() + DAY, device.id);
   addStatus(device.id, `${MESSAGE_LABEL[row.kind]} sudah diterima HP santri`);
   if (!row.must) return { ok: true };
-  const must = { id: row.id, text: row.text || MESSAGE_LABEL[row.kind], time: Date.now() };
+  const must = { id: row.id, text: row.text || MESSAGE_LABEL[row.kind], time: Date.now(), volume: row.volume };
   db.prepare('UPDATE devices SET must_reply = ? WHERE id = ?').run(JSON.stringify(must), device.id);
   addStatus(device.id, 'HP terkunci sampai santri membalas');
   return { ok: true, must };
@@ -2250,6 +2255,9 @@ function webApp() {
     mustReply.onchange = () => { if (mustReply.checked) allowReply.checked = true; };
     allowReply.onchange = () => { if (!allowReply.checked) mustReply.checked = false; };
     const mustBox = el('div');
+    const volume = el('input', { type: 'range', min: 10, max: 100, step: 10, value: 60 });
+    const volumeText = el('b', {}, '60%');
+    volume.oninput = () => { volumeText.textContent = volume.value + '%'; };
     const tick = (box, label) => el('label', { className: 'check' }, box, el('span', {}, label));
     const sent = (result) => toast('Terkirim' + (result && result.count !== undefined ? ' ke ' + result.count + ' HP' : '')
       + '. Berbunyi saat HP santri mengambilnya.', 'info', 'message');
@@ -2258,7 +2266,7 @@ function webApp() {
       message: 'Pesan akan berbunyi di semua HP santri.' });
     const send = async (body) => {
       if (!await sure()) return;
-      api('POST', toEveryone.checked ? '/api/broadcast' : base + '/messages', { ...body, reply: allowReply.checked, must: mustReply.checked })
+      api('POST', toEveryone.checked ? '/api/broadcast' : base + '/messages', { ...body, reply: allowReply.checked, must: mustReply.checked, volume: Number(volume.value) })
         .then((result) => { input.value = ''; sent(toEveryone.checked ? result : null); }, fail);
     };
 
@@ -2267,7 +2275,8 @@ function webApp() {
     const sendVoice = button('Kirim rekaman', async () => {
       if (!await sure()) return;
       try {
-        const url = '/api/devices/' + (toEveryone.checked ? 'all' : device.id) + '/voice' + (mustReply.checked ? '?reply=1&must=1' : allowReply.checked ? '?reply=1' : '');
+        const url = '/api/devices/' + (toEveryone.checked ? 'all' : device.id) + '/voice?volume=' + volume.value
+          + (mustReply.checked ? '&reply=1&must=1' : allowReply.checked ? '&reply=1' : '');
         const res = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: voice });
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || 'Gagal mengirim');
@@ -2339,6 +2348,7 @@ function webApp() {
         tick(allowReply, 'Santri boleh membalas'),
         tick(mustReply, 'Wajib dibalas'),
         el('p', { className: 'small' }, 'Wajib dibalas: HP tidak bisa dipakai sampai santri membalas. Telepon, SMS, dan darurat tetap bisa.'),
+        el('label', { className: 'field' }, el('span', {}, 'Keras suara di HP santri: ', volumeText), volume),
         button('Bunyikan bel', () => send({ kind: 'bell' }), 'yellow wide gap'),
         field('Teks yang akan dibacakan', input),
         button('Kirim sebagai suara', () => (input.value.trim() ? send({ kind: 'text', text: input.value.trim() })
@@ -3421,7 +3431,8 @@ async function handle(req, res) {
     if (sound && req.method === 'GET') return sendVoiceFile(req, res, sound[1]);
     if (voice && req.method === 'POST') {
       result = await receiveVoice(req, voice[1],
-        { reply: url.searchParams.get('reply') === '1', must: url.searchParams.get('must') === '1' });
+        { reply: url.searchParams.get('reply') === '1', must: url.searchParams.get('must') === '1',
+          volume: url.searchParams.get('volume') });
     } else if (url.pathname === '/api/intruder' && req.method === 'POST') {
       result = await receiveIntruder(req, url);
     } else if (file && req.method === 'POST') {

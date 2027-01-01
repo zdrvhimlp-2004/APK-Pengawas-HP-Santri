@@ -44,13 +44,13 @@ object Messenger {
             val id = message.getLong("id")
             if (waiting.add(id)) queue.execute {
                 runCatching { play(app, id, message.getString("kind"), message.optString("text"),
-                    message.optInt("reply") == 1, message.optInt("must") == 1) }
+                    message.optInt("reply") == 1, message.optInt("must") == 1, message.optInt("volume", 100)) }
                 waiting.remove(id)
             }
         }
     }
 
-    private fun play(context: Context, id: Long, kind: String, text: String, reply: Boolean, must: Boolean) {
+    private fun play(context: Context, id: Long, kind: String, text: String, reply: Boolean, must: Boolean, volume: Int) {
         val audio = context.getSystemService(AudioManager::class.java)
         // Sedang menelepon: jangan diganggu, coba lagi di kiriman berikutnya.
         if (audio.mode != AudioManager.MODE_NORMAL) return
@@ -64,7 +64,7 @@ object Messenger {
         val saved = savedVoice(context)
         if (must) saved.delete()
         try {
-            loud(context) {
+            loud(context, volume) {
                 when (kind) {
                     "bell" -> bell(context)
                     "voice" -> playFile(file)
@@ -90,18 +90,20 @@ object Messenger {
         val app = context.applicationContext
         thread {
             runCatching {
-                loud(app) { if (savedVoice(app).exists()) playFile(savedVoice(app)) else speak(app, text) }
+                val volume = RulesStore(app).mustReply?.optInt("volume", 100) ?: 100
+                loud(app, volume) { if (savedVoice(app).exists()) playFile(savedVoice(app)) else speak(app, text) }
             }
         }
     }
 
-    /** Bunyikan dengan volume alarm penuh, lalu kembalikan. Bergantian: pesan dan alarm tidak bertumpuk. */
-    fun loud(context: Context, play: () -> Unit) = synchronized(soundLock) {
+    /** Bunyikan dengan volume alarm sekian persen (alarm suara: penuh), lalu kembalikan. Bergantian: pesan dan alarm tidak bertumpuk. */
+    fun loud(context: Context, percent: Int = 100, play: () -> Unit) = synchronized(soundLock) {
         val audio = context.getSystemService(AudioManager::class.java)
         val old = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         try {
             runCatching {
-                audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+                val level = Math.round(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) * percent / 100f)
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, level.coerceAtLeast(1), 0)
             }
             play()
         } finally {

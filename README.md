@@ -291,7 +291,8 @@ tidak perlu daftar ulang. Kalau saat itu tidak ada internet, peringatan baru ter
 ## Pesan ke HP santri
 
 Di menu **Layar & Lokasi** (web atau APK ustadz): bunyikan bel (makin keras), kirim teks yang dibacakan,
-atau rekam suara maksimal 30 detik. Volume alarm dinaikkan sementara lalu dikembalikan. Pesan yang tidak
+atau rekam suara maksimal 30 detik. Keras suaranya bisa diatur (10-100% dari volume alarm). Volume alarm diubah
+sementara lalu dikembalikan. Pesan yang tidak
 diambil HP dalam 1 jam dibuang. Rekam dari web butuh https. Teks dibacakan memakai mesin suara HP santri.
 
 Jeda kirim data (layar menyala 1-5 menit, layar mati 15-60 menit) diatur di Pengaturan web untuk semua HP.

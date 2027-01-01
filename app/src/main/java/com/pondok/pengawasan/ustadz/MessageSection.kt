@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Slider
 import androidx.compose.ui.Alignment
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.ui.Pager
@@ -25,6 +26,7 @@ import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.Section
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
     var toAll by remember { mutableStateOf(false) }
     var allowReply by remember { mutableStateOf(false) }
     var must by remember { mutableStateOf(false) }
+    var volume by remember { mutableStateOf(60) }
     var confirmAll by remember { mutableStateOf(false) }
     var replies by remember { mutableStateOf<JSONObject?>(null) }
     var page by remember { mutableStateOf(1) }
@@ -176,13 +179,15 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             }
             Text("Wajib dibalas: HP tidak bisa dipakai sampai santri membalas. Telepon, SMS, dan darurat tetap bisa.",
                 style = MaterialTheme.typography.bodySmall)
+            Text("Keras suara di HP santri: $volume%")
+            Slider(volume.toFloat(), { volume = it.roundToInt() }, valueRange = 10f..100f, steps = 8)
             NeoButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                send({ api.sendMessage(target, "bell", reply = allowReply, must = must) }) {}
+                send({ api.sendMessage(target, "bell", reply = allowReply, must = must, volume = volume) }) {}
             }) { Text("Bunyikan bel") }
             NeoField(text, { text = it.take(300) }, label = { Text("Teks yang akan dibacakan") },
                 modifier = Modifier.fillMaxWidth())
             NeoButton(color = Neo.Blue, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
-                send({ api.sendMessage(target, "text", text.trim(), allowReply, must) }) { text = "" }
+                send({ api.sendMessage(target, "text", text.trim(), allowReply, must, volume) }) { text = "" }
             }) { Text("Kirim sebagai suara") }
             NeoButton(color = Neo.Pink, modifier = Modifier.fillMaxWidth(), onClick = {
                 when {
@@ -194,7 +199,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             }) { Text(if (recorder != null) "Selesai merekam (maks. 30 detik)" else "Mulai rekam suara") }
             if (recorded) {
                 NeoButton(color = Neo.Green, modifier = Modifier.fillMaxWidth(), onClick = {
-                    send({ api.sendVoice(target, file, allowReply, must) }) { recorded = false }
+                    send({ api.sendVoice(target, file, allowReply, must, volume) }) { recorded = false }
                 }) { Text("Kirim rekaman") }
             }
             if (message.isNotEmpty()) Text(message)

@@ -140,9 +140,11 @@ class ApiClient(baseUrl: String, var token: String = "") {
     }
 
     /** kind: "text" atau "bell". deviceId null = semua HP. */
-    fun sendMessage(deviceId: Int?, kind: String, text: String = "", reply: Boolean = false, must: Boolean = false) {
+    fun sendMessage(deviceId: Int?, kind: String, text: String = "", reply: Boolean = false, must: Boolean = false,
+        volume: Int = 100) {
         val path = if (deviceId == null) "/api/broadcast" else "/api/devices/$deviceId/messages"
-        request("POST", path, JSONObject().put("kind", kind).put("text", text).put("reply", reply).put("must", must))
+        request("POST", path, JSONObject().put("kind", kind).put("text", text).put("reply", reply).put("must", must)
+            .put("volume", volume))
     }
 
     /** messageId: nomor pesan wajib balas, 0 = pesan biasa. */
@@ -186,8 +188,9 @@ class ApiClient(baseUrl: String, var token: String = "") {
         request("POST", "/api/devices/$deviceId/pause", JSONObject().put("minutes", minutes))
     }
 
-    fun sendVoice(deviceId: Int?, file: File, reply: Boolean = false, must: Boolean = false) {
-        val connection = open("POST", "/api/devices/${deviceId ?: "all"}/voice?reply=${if (reply) 1 else 0}&must=${if (must) 1 else 0}")
+    fun sendVoice(deviceId: Int?, file: File, reply: Boolean = false, must: Boolean = false, volume: Int = 100) {
+        val connection = open("POST", "/api/devices/${deviceId ?: "all"}/voice" +
+            "?reply=${if (reply) 1 else 0}&must=${if (must) 1 else 0}&volume=$volume")
         try {
             connection.doOutput = true
             connection.readTimeout = 60_000
