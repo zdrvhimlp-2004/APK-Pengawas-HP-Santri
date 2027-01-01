@@ -36,6 +36,9 @@ class ApiClient(baseUrl: String, var token: String = "") {
 
     fun report(body: JSONObject): JSONObject = request("POST", "/api/report", body)
 
+    /** Aturan HP ini saja, tanpa mengirim laporan. */
+    fun ownRules(): Rules = Rules.fromJson(request("GET", "/api/rules").getJSONObject("rules"))
+
     fun devices(): List<JSONObject> = request("GET", "/api/devices").getJSONArray("devices").objects()
 
     /** Satu halaman HP: devices, total, page, pages. */

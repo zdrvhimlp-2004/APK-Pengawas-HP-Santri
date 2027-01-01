@@ -79,7 +79,7 @@ object Messenger {
         }
         val must = api.messageDone(id).optJSONObject("must") ?: return
         store.saveMustReply(must)
-        BlockerService.instance?.requireReply()
+        BlockerService.instance?.recheck()
     }
 
     /** Rekaman pesan wajib balas disimpan sampai pesan wajib berikutnya, supaya bisa diputar lagi. */

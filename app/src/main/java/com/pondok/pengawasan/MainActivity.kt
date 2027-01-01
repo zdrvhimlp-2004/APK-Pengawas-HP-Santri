@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         protectionOn = BlockerService.isEnabled(this)
+        rules.endSetup() // sudah kembali dari Pengaturan atau dialog izin
         if (rules.mode == RulesStore.MODE_SANTRI) {
             BlockerService.showNotification(this)
             GuardService.start(this)

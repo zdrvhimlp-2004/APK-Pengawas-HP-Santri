@@ -262,6 +262,21 @@ class RulesStore(context: Context) {
         return if (left in 1..PAUSE_MS) left else 0L
     }
 
+    /**
+     * Tombol izin di menu ustadz: hanya Pengaturan dan dialog izin yang boleh terbuka sebentar.
+     * Aplikasi lain tetap diblokir. Berakhir begitu kembali ke aplikasi ini.
+     */
+    fun allowSetup() {
+        prefs.edit().putLong("setup_until", SystemClock.elapsedRealtime() + PAUSE_MS).apply()
+    }
+
+    fun endSetup() {
+        if (prefs.contains("setup_until")) prefs.edit().remove("setup_until").apply()
+    }
+
+    fun setupAllowed(): Boolean =
+        prefs.getLong("setup_until", 0L) - SystemClock.elapsedRealtime() in 1..PAUSE_MS
+
     private fun bootCount() =
         Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, 0)
 

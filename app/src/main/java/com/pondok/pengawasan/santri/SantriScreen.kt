@@ -227,7 +227,7 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
     }
 
     fun askLocation() {
-        store.pause()
+        store.allowSetup()
         // Android mewajibkan dua langkah: izin lokasi dulu, lalu "Izinkan sepanjang waktu".
         if (!LocationHelper.hasPermission(context)) {
             locationAsk.launch(
@@ -239,14 +239,14 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
     }
 
     fun openSettings(action: String) {
-        // Jeda otomatis supaya Pengaturan tidak ikut tertutup.
-        store.pause()
+        // Supaya Pengaturan tidak ikut tertutup. Aplikasi lain tetap diblokir.
+        store.allowSetup()
         runCatching { context.startActivity(Intent(action)) }
     }
 
     @SuppressLint("BatteryLife") // APK dipasang sendiri oleh pondok, bukan lewat Play Store
     fun askBattery() {
-        store.pause()
+        store.allowSetup()
         val intent = if (power.isIgnoringBatteryOptimizations(context.packageName)) {
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         } else {
@@ -281,7 +281,7 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
                     vpnAllowed = true
                     SiteVpnService.sync(context)
                 } else {
-                    store.pause()
+                    store.allowSetup()
                     vpnConsent.launch(intent)
                 }
             }
@@ -291,7 +291,7 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
                 Text("Lokasi: ketuk 2 kali, lalu pilih \"Izinkan sepanjang waktu\".", style = MaterialTheme.typography.bodySmall)
             }
             PermitButton(cameraOk, "Kamera diizinkan", "Izinkan kamera (sandi salah)") {
-                store.pause()
+                store.allowSetup()
                 cameraAsk.launch(Manifest.permission.CAMERA)
             }
         }

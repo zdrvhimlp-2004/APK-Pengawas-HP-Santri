@@ -49,6 +49,7 @@ HP Santri  --laporan-->  Server  <--lihat dan atur--  Web admin / APK Ustadz
 | Fitur | Konsep |
 |---|---|
 | Blokir aplikasi | Dikenali dari nama paket, tanpa membaca isi layar |
+| Penutup layar | Muncul sebelum aplikasi terblokir ditutup, paling lama 4 detik. Tanpa izin tambahan |
 | Cara blokir | Bawaan tanpa sandi (langsung ditutup). Pilihan: sandi angka, terbuka 5 menit |
 | Jam terkunci | Pada jam tertentu semua aplikasi ditutup, kecuali yang diizinkan |
 | Situs | VPN lokal di HP, hanya memeriksa nama situs (DNS) |

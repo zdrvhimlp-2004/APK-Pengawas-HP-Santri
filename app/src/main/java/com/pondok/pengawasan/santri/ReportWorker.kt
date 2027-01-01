@@ -83,7 +83,15 @@ object Sync {
             val hash = apps.toString().hashCode()
             if (hash != store.sentAppsHash) body.put("apps", apps)
 
-            val reply = ApiClient(store.serverUrl, store.deviceToken).report(body)
+            val api = ApiClient(store.serverUrl, store.deviceToken)
+            val reply = try {
+                api.report(body)
+            } catch (e: ApiException) {
+                // Laporan ditolak server: aturan blokir terbaru tetap harus masuk.
+                store.rules = api.ownRules()
+                BlockerService.instance?.recheck()
+                throw e
+            }
 
             EventLog.remove(app, lines)
             Intruder.send(app)
@@ -94,7 +102,7 @@ object Sync {
             SiteVpnService.sync(app)
             Alarms.update(app)
             store.saveMustReply(reply.optJSONObject("must"))
-            BlockerService.instance?.requireReply()
+            BlockerService.instance?.recheck() // aturan baru berlaku untuk aplikasi yang sedang terbuka
             Tracker.start(app, reply.optLong("track"))
             reply.optJSONArray("messages")?.let { Messenger.receive(app, it.objects()) }
             if (reply.optBoolean("locate")) {
@@ -179,7 +187,11 @@ object InstalledApps {
             BlockerService.SETTINGS_PACKAGE
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(launcher, 0)
-            .map { AppItem(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+            .map {
+                // Nama kosong ditolak server, dan membuat seluruh laporan gagal.
+                val name = it.activityInfo.packageName
+                AppItem(it.loadLabel(pm).toString().trim().ifEmpty { name }, name)
+            }
             .filter { it.packageName !in hidden }
             .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }

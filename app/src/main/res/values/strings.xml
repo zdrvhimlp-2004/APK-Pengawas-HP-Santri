@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Pengawasan Santri</string>
     <string name="accessibility_description">Dipakai pondok untuk menutup aplikasi yang diblokir. Aplikasi melihat NAMA aplikasi yang sedang dibuka, dan bisa mengambil screenshot HANYA kalau kamu mengizinkannya. Tidak membaca ketikan.</string>
+    <string name="cover_title">Aplikasi diblokir</string>
 </resources>

@@ -57,7 +57,20 @@ class BlockerService : AccessibilityService() {
 
     /** Layar balasan sudah diminta tetapi belum terlihat. */
     private var replyWaiting = false
-    private val replyCheck = Runnable { mustReply() }
+    private val replyCheck = Runnable { if (!mustReply()) enforce(foreground) }
+
+    /** Setelah menutup aplikasi, pastikan aplikasinya benar-benar hilang dari layar. */
+    private var closeTries = 0
+    private val cover by lazy { BlockCover(this) }
+    private val closeCheck = Runnable {
+        val pkg = onScreen
+        if (closeTries < MAX_CLOSE_TRIES && getSystemService(PowerManager::class.java).isInteractive &&
+            isForbidden(pkg)
+        ) {
+            closeTries++
+            activeReason(pkg)?.let { close(pkg, it) }
+        }
+    }
 
     /** Tiap 15 detik: jam terkunci bisa mulai saat aplikasi sudah terbuka. */
     private val tick = object : Runnable {
@@ -90,7 +103,8 @@ class BlockerService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
-        handler.removeCallbacks(tick)
+        handler.removeCallbacksAndMessages(null)
+        cover.hide()
         network.shutdown()
         super.onDestroy()
     }
@@ -168,20 +182,25 @@ class BlockerService : AccessibilityService() {
         // Android 14 mengizinkan notifikasi digeser. Kalau hilang, tampilkan lagi.
         showNotification(this)
         if (store.disabledRemainingMs() > 0) {
-            foreground = ""
+            // Diingat di HP saja (tidak dicatat), supaya langsung ditutup saat pengawasan aktif lagi.
+            if (pkg in homePackages(this)) foreground = ""
+            else if (packageManager.getLaunchIntentForPackage(pkg) != null) foreground = pkg
             store.currentApp = ""
             return
         }
         trackForeground(pkg)
         if (pkg != "android" && pkg != "com.android.systemui" && pkg !in keyboards()) onScreen = pkg
+        closeTries = 0
+        // Layar sandi sudah tampil: buka penutupnya segera. Selain itu, beri waktu membaca alasannya.
+        if (onScreen == packageName) cover.hideAfter(0) else if (!isForbidden(onScreen)) cover.hideAfter(1200)
         if (!mustReply()) enforce(pkg)
     }
 
     private fun keyboards() = getSystemService(InputMethodManager::class.java)
         ?.enabledInputMethodList?.map { it.packageName }.orEmpty()
 
-    /** Dipanggil dari thread lain setelah pesan wajib balas masuk atau dibuka. */
-    fun requireReply() {
+    /** Dipanggil dari thread lain setelah aturan baru atau pesan wajib balas masuk. */
+    fun recheck() {
         handler.post(replyCheck)
     }
 
@@ -192,6 +211,7 @@ class BlockerService : AccessibilityService() {
     private fun mustReply(): Boolean {
         if (store.mode != RulesStore.MODE_SANTRI || store.mustReply == null) return false
         if (store.pauseRemainingMs() > 0 || store.disabledRemainingMs() > 0) return false
+        if (store.setupAllowed() && isSetupScreen(onScreen)) return false
         refreshLists()
         val atHome = onScreen in homePackages(this)
         if (onScreen in allowed && !atHome) {
@@ -241,37 +261,67 @@ class BlockerService : AccessibilityService() {
         }.getOrNull()
     }
 
-    private fun enforce(pkg: String) {
+    /** Alasan aplikasi ini harus ditutup sekarang. null = boleh, termasuk saat dijeda atau dinonaktifkan. */
+    private fun activeReason(pkg: String): String? {
         if (
             pkg.isEmpty() || store.mode != RulesStore.MODE_SANTRI || store.pauseRemainingMs() > 0 ||
             store.disabledRemainingMs() > 0
-        ) return
-        val message = blockReason(pkg) ?: return
+        ) return null
+        return blockReason(pkg)
+    }
+
+    /** Terlarang, dan tidak sedang dibuka atau ditutupi dengan layar sandi. */
+    private fun isForbidden(pkg: String) = activeReason(pkg) != null && !UnlockActivity.showing &&
+        (store.rules.blockHash.isEmpty() || (unlocked[pkg] ?: 0L) <= SystemClock.elapsedRealtime())
+
+    /** Tutupi dulu, kembali ke layar utama, lalu periksa lagi: sebagian HP mengabaikan perintah pertama. */
+    private fun close(pkg: String, message: String) {
+        if (!cover.show(message)) Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (!performGlobalAction(GLOBAL_ACTION_HOME)) {
+            runCatching {
+                startActivity(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+        if (onScreen == pkg) {
+            handler.removeCallbacks(closeCheck)
+            handler.postDelayed(closeCheck, 800)
+        }
+    }
+
+    private fun enforce(pkg: String) {
+        val message = activeReason(pkg) ?: return
         val withCode = store.rules.blockHash.isNotEmpty()
         if (withCode) {
             val now = SystemClock.elapsedRealtime()
             if ((unlocked[pkg] ?: 0L) > now) return
-            if (UnlockActivity.showing || now - promptedAt < 1500) return
+            if (UnlockActivity.showing || now - promptedAt < 1500) {
+                // Layar sandi baru saja ditutup atau diminta: jangan tunggu putaran 15 detik.
+                handler.removeCallbacks(closeCheck)
+                handler.postDelayed(closeCheck, 1600)
+                return
+            }
             promptedAt = now
         }
         foreground = ""
         store.currentApp = ""
         EventLog.add(this, "blocked", appLabel(pkg) ?: pkg)
         if (withCode) {
+            cover.show("Membuka layar sandi...")
             runCatching { UnlockActivity.show(this, pkg, appLabel(pkg) ?: "Aplikasi ini") }
             // Layar sandi ditahan HP: aplikasinya tetap harus tertutup.
             handler.postDelayed({
                 if (UnlockActivity.showing) {
                     store.popupHeld = false
+                    cover.hide()
                 } else if (onScreen == pkg && (unlocked[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
                     store.popupHeld = true
-                    performGlobalAction(GLOBAL_ACTION_HOME)
-                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    close(pkg, message)
                 }
             }, 1500)
         } else {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            close(pkg, message)
         }
     }
 
@@ -279,6 +329,7 @@ class BlockerService : AccessibilityService() {
     private fun blockReason(pkg: String): String? {
         refreshLists()
         if (pkg in allowed) return null
+        if (store.setupAllowed() && isSetupScreen(pkg)) return null
 
         val rules = store.rules
         val blocked = "Aplikasi ini diblokir oleh pondok"
@@ -335,6 +386,12 @@ class BlockerService : AccessibilityService() {
             "com.hihonor.systemmanager",
             "com.transsion.phonemaster",
         )
+        private const val MAX_CLOSE_TRIES = 3
+
+        /** Pengaturan dan dialog izin Android (di Android 8-9 dialognya milik pemasang paket). */
+        private fun isSetupScreen(pkg: String) = pkg in SETTINGS_APPS || pkg.endsWith(".packageinstaller") ||
+            pkg.endsWith(".permissioncontroller") || pkg == "com.android.vpndialogs"
+
         private const val CHANNEL_ID = "pantau"
         const val NOTIF_ID = 1
 
