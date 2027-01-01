@@ -32,7 +32,6 @@ import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.NeoCard
 import com.pondok.pengawasan.ui.NeoDialog
 import com.pondok.pengawasan.ui.Pager
-import com.pondok.pengawasan.ui.SearchField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -91,7 +90,7 @@ fun AlertList(api: ApiClient, onFloating: (FloatingAction?) -> Unit) {
     }
 
     Group("Semua peringatan", Neo.Yellow) {
-        FilterBox { SearchField(query, "Cari peringatan") { query = it; page = 1 } }
+        FilterBox { CompactSearch(query, "Cari peringatan") { query = it; page = 1 } }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
         LoadingBar(loading && result != null)
         if (loading && result == null) SkeletonCards()

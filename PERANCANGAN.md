@@ -77,7 +77,7 @@ Gaya **neo-brutalism**: garis hitam tebal, bayangan keras, warna cerah. Web dan 
 - Putih hanya untuk tab dan kolom isian. Bagian dan tombol selalu berwarna.
 - Isi bagian memakai warna judulnya, tetapi lebih muda.
 - Semua isi berada di dalam kotak berjudul. Daftar dan pencariannya satu kotak yang selalu terbuka; pengaturan memakai bagian yang dibuka-tutup.
-- Di dalam bagian, filter dan tombol punya kotak sendiri-sendiri, jadi barisnya terpisah.
+- Di dalam bagian, filter dan tombol punya kotak sendiri-sendiri, jadi barisnya terpisah. Keduanya berlatar gelap.
 - Di atas nomor halaman ada keterangan rata kiri kapan isinya dihapus otomatis.
 - Awalnya semua bagian tertutup, dan hanya satu yang bisa terbuka.
 - Tombol kembali di kiri atas. Dua tombol sejenis dipasang berdampingan.

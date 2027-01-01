@@ -28,7 +28,6 @@ import com.pondok.pengawasan.ui.FilterBox
 import com.pondok.pengawasan.ui.KeepNote
 import com.pondok.pengawasan.ui.Section
 import com.pondok.pengawasan.ui.ToolBox
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -171,7 +170,7 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
             }
         }
         val ids = result?.getJSONArray("items")?.objects().orEmpty().map { it.getLong("id") }.toSet()
-        ToolBox("Tombol", Color(0xFFF0E6FF)) {
+        ToolBox("Tombol") {
             NeoButton(compact = true, color = Neo.Purple, modifier = Modifier.fillMaxWidth(), onClick = {
                 query = ""
                 from = null
@@ -220,7 +219,7 @@ fun HistorySection(api: ApiClient, deviceId: Int, onFloating: (FloatingAction?) 
 
 /** Kolom pencarian yang lebih pendek dari kolom isian biasa. */
 @Composable
-private fun CompactSearch(value: String, hint: String, onChange: (String) -> Unit) {
+fun CompactSearch(value: String, hint: String, onChange: (String) -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     BasicTextField(
         value, onChange, singleLine = true,

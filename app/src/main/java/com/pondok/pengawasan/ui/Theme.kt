@@ -77,6 +77,7 @@ object Neo {
     val Purple = Color(0xFFC9A7FF)
     val Link = Color(0xFF0B3D91)
     val Cream = Color(0xFFFFEFB0)
+    val Dark = Color(0xFF3A3A44) // latar kotak filter dan kotak tombol
 }
 
 private val Poppins = FontFamily(

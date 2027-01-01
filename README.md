@@ -6,6 +6,145 @@ Status: server sudah dites, APK berhasil di-build (tes logika dan lint lulus). *
 
 Konsep tampilan dan keputusan rancangan ada di [PERANCANGAN.md](PERANCANGAN.md).
 
+## Foto fitur
+
+Semua nama, lokasi, dan data di foto ini adalah **contoh**. Foto diambil dari simulator dan browser, jadi tampilan di HP
+bisa sedikit berbeda. Ketuk judul untuk membuka fotonya.
+
+<details open>
+<summary><b>HP santri</b> (13 foto)</summary>
+
+<table>
+<tr>
+<td valign="top" width="33%"><b>Pilih mode</b><br>Satu APK untuk HP santri dan HP ustadz<br><br><img src="docs/foto/santri/pilih-mode.png" width="240" alt="Pilih mode"></td>
+<td valign="top" width="33%"><b>Buat PIN</b><br>Dibuat ustadz saat memasang<br><br><img src="docs/foto/santri/buat-pin.png" width="240" alt="Buat PIN"></td>
+<td valign="top" width="33%"><b>Layar utama santri</b><br>Status, kirim pesan ke ustadz, dan apa saja yang dilihat pondok<br><br><img src="docs/foto/santri/santri-beranda.png" width="240" alt="Layar utama santri"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Pesan wajib dibalas</b><br>Telepon, SMS, dan darurat tetap bisa<br><br><img src="docs/foto/santri/santri-wajib-balas.png" width="240" alt="Pesan wajib dibalas"></td>
+<td valign="top" width="33%"><b>Permintaan screenshot</b><br>Santri memilih izinkan atau tolak<br><br><img src="docs/foto/santri/santri-izin-layar.png" width="240" alt="Permintaan screenshot"></td>
+<td valign="top" width="33%"><b>Aplikasi diblokir</b><br>Dibuka dengan sandi angka, kalau ustadz mengaturnya<br><br><img src="docs/foto/santri/santri-sandi.png" width="240" alt="Aplikasi diblokir"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Alarm suara</b><br>Pesannya dibacakan HP<br><br><img src="docs/foto/santri/santri-alarm.png" width="240" alt="Alarm suara"></td>
+<td valign="top" width="33%"><b>Masuk Menu Ustadz</b><br>Dikunci PIN<br><br><img src="docs/foto/santri/masuk-pin.png" width="240" alt="Masuk Menu Ustadz"></td>
+<td valign="top" width="33%"><b>Menu Ustadz di HP santri</b><br>Pengaturan saat memasang<br><br><img src="docs/foto/santri/menu.png" width="240" alt="Menu Ustadz di HP santri"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Izin aplikasi</b><br>Hijau berarti sudah aktif<br><br><img src="docs/foto/santri/menu-izin.png" width="240" alt="Izin aplikasi"></td>
+<td valign="top" width="33%"><b>Server pondok</b><br>Status sambungan dan sinkron<br><br><img src="docs/foto/santri/menu-server.png" width="240" alt="Server pondok"></td>
+<td valign="top" width="33%"><b>Jeda &amp; nonaktifkan</b><br>Jeda 10 menit atau nonaktif sementara<br><br><img src="docs/foto/santri/menu-jeda.png" width="240" alt="Jeda &amp; nonaktifkan"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Lainnya</b><br>Lepas HP dari pengawasan<br><br><img src="docs/foto/santri/menu-lainnya.png" width="240" alt="Lainnya"></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>HP ustadz</b> (18 foto)</summary>
+
+Peta di APK sama fungsinya dengan peta di web.
+
+<table>
+<tr>
+<td valign="top" width="33%"><b>Masuk</b><br>Akun yang sama dengan web<br><br><img src="docs/foto/ustadz/ustadz-masuk.png" width="240" alt="Masuk"></td>
+<td valign="top" width="33%"><b>Daftar HP</b><br>Ringkasan, pencarian, dan status tiap HP<br><br><img src="docs/foto/ustadz/ustadz-daftar.png" width="240" alt="Daftar HP"></td>
+<td valign="top" width="33%"><b>Peringatan</b><br>Termasuk pesan dari santri<br><br><img src="docs/foto/ustadz/ustadz-peringatan.png" width="240" alt="Peringatan"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Detail HP</b><br>Empat tab: Aturan, Riwayat, Layar &amp; Lokasi, Lainnya<br><br><img src="docs/foto/ustadz/ustadz-detail.png" width="240" alt="Detail HP"></td>
+<td valign="top" width="33%"><b>Perlindungan</b><br>Play Store, Pengaturan, dan situs<br><br><img src="docs/foto/ustadz/ustadz-perlindungan.png" width="240" alt="Perlindungan"></td>
+<td valign="top" width="33%"><b>Cara blokir</b><br>Tanpa sandi atau sandi angka<br><br><img src="docs/foto/ustadz/ustadz-cara-blokir.png" width="240" alt="Cara blokir"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Jam terkunci</b><br>Jadwal per hari<br><br><img src="docs/foto/ustadz/ustadz-jam.png" width="240" alt="Jam terkunci"></td>
+<td valign="top" width="33%"><b>Alarm suara</b><br>Dibacakan pada jam yang dipilih<br><br><img src="docs/foto/ustadz/ustadz-alarm.png" width="240" alt="Alarm suara"></td>
+<td valign="top" width="33%"><b>Situs yang diblokir</b><br>Bisa dinonaktifkan, diedit, dihapus<br><br><img src="docs/foto/ustadz/ustadz-situs.png" width="240" alt="Situs yang diblokir"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Aplikasi yang diblokir</b><br>Centang dari daftar aplikasi HP itu<br><br><img src="docs/foto/ustadz/ustadz-aplikasi.png" width="240" alt="Aplikasi yang diblokir"></td>
+<td valign="top" width="33%"><b>Boleh saat jam terkunci</b><br>Misalnya Al-Qur'an dan kamus<br><br><img src="docs/foto/ustadz/ustadz-boleh.png" width="240" alt="Boleh saat jam terkunci"></td>
+<td valign="top" width="33%"><b>Riwayat</b><br>Cari, filter tanggal dan jenis<br><br><img src="docs/foto/ustadz/ustadz-riwayat.png" width="240" alt="Riwayat"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Layar</b><br>Minta screenshot atau video<br><br><img src="docs/foto/ustadz/ustadz-layar.png" width="240" alt="Layar"></td>
+<td valign="top" width="33%"><b>Kirim pesan</b><br>Bel, teks dibacakan, atau rekaman suara<br><br><img src="docs/foto/ustadz/ustadz-pesan.png" width="240" alt="Kirim pesan"></td>
+<td valign="top" width="33%"><b>Pesan dari santri</b><br>Pesan dan balasan<br><br><img src="docs/foto/ustadz/ustadz-pesan-santri.png" width="240" alt="Pesan dari santri"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Nonaktifkan sementara</b><br>30 menit sampai tanpa batas<br><br><img src="docs/foto/ustadz/ustadz-nonaktif.png" width="240" alt="Nonaktifkan sementara"></td>
+<td valign="top" width="33%"><b>Identitas HP</b><br>Nama santri dan nama HP<br><br><img src="docs/foto/ustadz/ustadz-identitas.png" width="240" alt="Identitas HP"></td>
+<td valign="top" width="33%"><b>Kelas &amp; salin aturan</b><br>Salin aturan ke HP sekelas atau semua HP<br><br><img src="docs/foto/ustadz/ustadz-kelas.png" width="240" alt="Kelas &amp; salin aturan"></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Panel web</b> (30 foto)</summary>
+
+Di komputer:
+
+<img src="docs/foto/web/daftar-komputer.png" width="720" alt="Daftar HP di komputer">
+
+Di HP:
+
+<table>
+<tr>
+<td valign="top" width="33%"><b>Masuk</b><br>ID dan password admin<br><br><img src="docs/foto/web/masuk.png" width="240" alt="Masuk"></td>
+<td valign="top" width="33%"><b>Daftar HP</b><br>Ringkasan, pencarian, dan status tiap HP<br><br><img src="docs/foto/web/daftar.png" width="240" alt="Daftar HP"></td>
+<td valign="top" width="33%"><b>Letak semua HP</b><br>Peta OpenStreetMap<br><br><img src="docs/foto/web/peta-semua.png" width="240" alt="Letak semua HP"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Peringatan</b><br>Cari, centang, dan hapus<br><br><img src="docs/foto/web/peringatan.png" width="240" alt="Peringatan"></td>
+<td valign="top" width="33%"><b>Detail HP</b><br>Empat tab: Aturan, Riwayat, Layar &amp; Lokasi, Lainnya<br><br><img src="docs/foto/web/detail.png" width="240" alt="Detail HP"></td>
+<td valign="top" width="33%"><b>Perlindungan</b><br>Play Store, Pengaturan, dan situs<br><br><img src="docs/foto/web/aturan-perlindungan.png" width="240" alt="Perlindungan"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Cara blokir</b><br>Tanpa sandi atau sandi angka<br><br><img src="docs/foto/web/aturan-cara-blokir.png" width="240" alt="Cara blokir"></td>
+<td valign="top" width="33%"><b>Jam terkunci</b><br>Jadwal per hari<br><br><img src="docs/foto/web/aturan-jam.png" width="240" alt="Jam terkunci"></td>
+<td valign="top" width="33%"><b>Alarm suara</b><br>Dibacakan pada jam yang dipilih<br><br><img src="docs/foto/web/aturan-alarm.png" width="240" alt="Alarm suara"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Situs yang diblokir</b><br>Bisa dinonaktifkan, diedit, dihapus<br><br><img src="docs/foto/web/aturan-situs.png" width="240" alt="Situs yang diblokir"></td>
+<td valign="top" width="33%"><b>Aplikasi yang diblokir</b><br>Centang dari daftar aplikasi HP itu<br><br><img src="docs/foto/web/aturan-aplikasi.png" width="240" alt="Aplikasi yang diblokir"></td>
+<td valign="top" width="33%"><b>Boleh saat jam terkunci</b><br>Misalnya Al-Qur'an dan kamus<br><br><img src="docs/foto/web/aturan-boleh.png" width="240" alt="Boleh saat jam terkunci"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Riwayat</b><br>Cari, filter tanggal dan jenis<br><br><img src="docs/foto/web/riwayat.png" width="240" alt="Riwayat"></td>
+<td valign="top" width="33%"><b>Lokasi</b><br>Perbarui sekarang atau lacak 10 menit<br><br><img src="docs/foto/web/lokasi.png" width="240" alt="Lokasi"></td>
+<td valign="top" width="33%"><b>Layar</b><br>Minta screenshot atau video<br><br><img src="docs/foto/web/layar.png" width="240" alt="Layar"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Kirim pesan</b><br>Bel, teks dibacakan, atau rekaman suara<br><br><img src="docs/foto/web/pesan.png" width="240" alt="Kirim pesan"></td>
+<td valign="top" width="33%"><b>Pesan dari santri</b><br>Pesan dan balasan<br><br><img src="docs/foto/web/pesan-dari-santri.png" width="240" alt="Pesan dari santri"></td>
+<td valign="top" width="33%"><b>Nonaktifkan sementara</b><br>30 menit sampai tanpa batas<br><br><img src="docs/foto/web/nonaktif.png" width="240" alt="Nonaktifkan sementara"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Identitas HP</b><br>Nama santri dan nama HP<br><br><img src="docs/foto/web/identitas.png" width="240" alt="Identitas HP"></td>
+<td valign="top" width="33%"><b>Kelas &amp; salin aturan</b><br>Salin aturan ke HP sekelas atau semua HP<br><br><img src="docs/foto/web/kelas.png" width="240" alt="Kelas &amp; salin aturan"></td>
+<td valign="top" width="33%"><b>Hapus HP</b><br>Nama HP harus diketik dulu<br><br><img src="docs/foto/web/hapus-popup.png" width="240" alt="Hapus HP"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Pengaturan</b><br>Berlaku untuk semua HP<br><br><img src="docs/foto/web/pengaturan.png" width="240" alt="Pengaturan"></td>
+<td valign="top" width="33%"><b>Batas waktu</b><br>Kapan HP dianggap bermasalah<br><br><img src="docs/foto/web/atur-waktu.png" width="240" alt="Batas waktu"></td>
+<td valign="top" width="33%"><b>Jeda kirim data</b><br>Saat layar menyala dan mati<br><br><img src="docs/foto/web/atur-jeda.png" width="240" alt="Jeda kirim data"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Hapus data lama</b><br>7, 14, atau 30 hari<br><br><img src="docs/foto/web/atur-hapus.png" width="240" alt="Hapus data lama"></td>
+<td valign="top" width="33%"><b>Email</b><br>Peringatan lewat Gmail<br><br><img src="docs/foto/web/atur-email.png" width="240" alt="Email"></td>
+<td valign="top" width="33%"><b>WhatsApp</b><br>Peringatan lewat WhatsApp<br><br><img src="docs/foto/web/atur-wa.png" width="240" alt="WhatsApp"></td>
+</tr>
+<tr>
+<td valign="top" width="33%"><b>Link web di pesan</b><br>Ditautkan di email dan WhatsApp<br><br><img src="docs/foto/web/atur-link.png" width="240" alt="Link web di pesan"></td>
+<td valign="top" width="33%"><b>Ganti password</b><br>Sesi lain otomatis keluar<br><br><img src="docs/foto/web/atur-password.png" width="240" alt="Ganti password"></td>
+</tr>
+</table>
+
+</details>
+
 ## 1. Menjalankan server (CMD)
 
 Butuh Node.js 22.15 (sudah terpasang). Tidak perlu `npm install`.

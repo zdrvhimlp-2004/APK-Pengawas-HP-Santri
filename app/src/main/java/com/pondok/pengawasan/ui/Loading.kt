@@ -9,7 +9,6 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,14 +91,13 @@ fun LoadingDots(modifier: Modifier = Modifier) {
     val move = rememberInfiniteTransition(label = "titik")
     Row(modifier.height(22.dp).padding(top = 7.dp).semantics { contentDescription = "Memuat" },
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(Neo.Yellow, Neo.Pink, Neo.Blue).forEachIndexed { index, color ->
+        repeat(3) { index ->
             val lift by move.animateFloat(
                 0f, 0f,
                 infiniteRepeatable(keyframes { durationMillis = 800; -7f at 240; 0f at 480 }, RepeatMode.Restart, StartOffset(index * 130)),
                 label = "titik$index",
             )
-            Box(Modifier.graphicsLayer { translationY = lift.dp.toPx() }.size(13.dp).background(color, CircleShape)
-                .border(2.dp, Neo.Ink, CircleShape))
+            Box(Modifier.graphicsLayer { translationY = lift.dp.toPx() }.size(12.dp).background(Neo.Ink, CircleShape))
         }
     }
 }

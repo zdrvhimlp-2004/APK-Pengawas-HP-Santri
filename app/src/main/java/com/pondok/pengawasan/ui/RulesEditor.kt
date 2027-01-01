@@ -4,6 +4,8 @@ import com.pondok.pengawasan.ui.toEnd
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -341,23 +343,23 @@ private fun SiteForm(editing: String?, onCancel: () -> Unit, onSave: (String) ->
 /** Terima juga "4.30" atau "4:30". */
 private fun fixTime(t: String) = t.trim().replace('.', ':').let { if (it.length == 4) "0$it" else it }
 
+/** FlowRow: di layar kecil hari pindah ke baris berikutnya, tidak terjepit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
-    DAYS.chunked(4).forEachIndexed { row, names ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            names.forEachIndexed { index, label ->
-                val day = row * 4 + index + 1
-                FilterChip(
-                    selected = day in days,
-                    onClick = { onChange(if (day in days) days - day else days + day) },
-                    label = { Text(label) },
-                    leadingIcon = if (day in days) {
-                        { Symbol(R.drawable.ic_check) }
-                    } else {
-                        null
-                    },
-                )
-            }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DAYS.forEachIndexed { index, label ->
+            val day = index + 1
+            FilterChip(
+                selected = day in days,
+                onClick = { onChange(if (day in days) days - day else days + day) },
+                label = { Text(label) },
+                leadingIcon = if (day in days) {
+                    { Symbol(R.drawable.ic_check) }
+                } else {
+                    null
+                },
+            )
         }
     }
 }

@@ -38,7 +38,6 @@ import com.pondok.pengawasan.data.ApiException
 import com.pondok.pengawasan.data.objects
 import com.pondok.pengawasan.data.strings
 import com.pondok.pengawasan.ui.FilterBox
-import com.pondok.pengawasan.ui.SearchField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -147,7 +146,7 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
         }
         item(key = "hp") {
             Group("HP santri", Neo.Blue) {
-                FilterBox { SearchField(query, "Cari santri, HP, kelas, status") { query = it; page = 1 } }
+                FilterBox { CompactSearch(query, "Cari santri, HP, kelas, status") { query = it; page = 1 } }
                 LoadingBar(loading && data != null)
                 if (data == null) {
                     if (loading) SkeletonCards() else Text("Belum bisa memuat. Dicoba lagi otomatis.")

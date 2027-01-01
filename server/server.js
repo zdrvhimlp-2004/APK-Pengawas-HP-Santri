@@ -3024,9 +3024,9 @@ const CSS = `
   .stat { text-align: center; padding: 8px 4px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); }
   .stat b { display: block; font: 400 2rem 'Lilita One', sans-serif; line-height: 1.1; } .stat span { font-size: 12px; font-weight: 600; }
 
-  .tools { display: grid; gap: 8px; margin: 0 0 12px; padding: 8px 12px 14px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 14px; }
-  .tools.act { background: #f0e6ff; }
-  .tools-name { font-size: 12px; font-weight: 600; opacity: .7; }
+  .tools { display: grid; gap: 8px; margin: 0 0 12px; padding: 8px 12px 14px; color: #fff; background: #3a3a44; border: 2px solid var(--ink); border-radius: 14px; }
+  .tools input:focus, .tools select:focus { outline: none; box-shadow: 0 0 0 3px var(--yellow); }
+  .tools-name { font-size: 12px; font-weight: 600; }
   .tools .line { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
   .tools .line button { width: 100%; }
   .tools .field { margin: 0; }
@@ -3159,8 +3159,9 @@ const CSS = `
   .busy > .loadbar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 3px; background: var(--ink); animation: slide 1s infinite ease-in-out; }
   .paged > .rows { transition: opacity .15s; } .busy > .rows { opacity: .45; }
   .dots { display: inline-flex; gap: 6px; align-items: center; height: 22px; }
-  .dots i { width: 13px; height: 13px; border: 2px solid var(--ink); border-radius: 50%; background: var(--yellow); animation: hop .8s infinite ease-in-out; }
-  .dots i:nth-child(2) { background: var(--pink); animation-delay: .13s; } .dots i:nth-child(3) { background: var(--blue); animation-delay: .26s; }
+  button:disabled:has(.dots) { opacity: 1; background: #d9d3c5; } /* titik tetap hitam jelas, tombol abu seperti di APK */
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); animation: hop .8s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .13s; } .dots i:nth-child(3) { animation-delay: .26s; }
   .center { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 160px; height: 100%; }
   .sheen { animation: sheen 5s infinite ease-in-out; }
   @keyframes sweep { to { transform: translateX(100%); } }

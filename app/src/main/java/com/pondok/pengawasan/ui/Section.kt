@@ -56,23 +56,23 @@ fun ButtonRow(content: @Composable RowScope.() -> Unit) {
 
 /** Kotak kecil di dalam bagian: satu untuk filter, satu untuk tombol, jadi barisnya terpisah. Sama dengan web. */
 @Composable
-fun ToolBox(title: String, color: Color = Color(0xFFFFFAF0), content: @Composable ColumnScope.() -> Unit) {
+fun ToolBox(title: String, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
-        Modifier.fillMaxWidth().background(color, shape).border(2.dp, Neo.Ink, shape)
+        Modifier.fillMaxWidth().background(Neo.Dark, shape).border(2.dp, Neo.Ink, shape)
             .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.labelSmall, color = Neo.Ink.copy(alpha = 0.7f))
+        Text(title, style = MaterialTheme.typography.labelSmall, color = Neo.White)
         content()
     }
 }
 
 @Composable
-fun FilterBox(content: @Composable ColumnScope.() -> Unit) = ToolBox("Cari & filter", content = content)
+fun FilterBox(content: @Composable ColumnScope.() -> Unit) = ToolBox("Cari & filter", content)
 
 @Composable
-fun ButtonBox(content: @Composable RowScope.() -> Unit) = ToolBox("Tombol", Color(0xFFF0E6FF)) { ButtonRow(content) }
+fun ButtonBox(content: @Composable RowScope.() -> Unit) = ToolBox("Tombol") { ButtonRow(content) }
 
 /** Kapan isi daftar dihapus otomatis. Ditaruh di atas nomor halaman, rata kiri. */
 @Composable
