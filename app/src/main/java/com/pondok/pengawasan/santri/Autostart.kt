@@ -12,7 +12,7 @@ import android.provider.Settings
  * Android tidak punya cara resmi untuk menyalakan atau mengeceknya: hanya bisa membukakan halamannya.
  */
 object Autostart {
-    private val BRANDS = setOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo", "infinix", "tecno", "itel", "huawei", "honor")
+    private val BRANDS = setOf("xiaomi", "redmi", "poco", "oppo", "realme", "oneplus", "vivo", "iqoo", "infinix", "tecno", "itel", "huawei", "honor")
 
     /** Nama halaman berbeda per merek dan versi, jadi dicoba satu per satu. */
     private val SCREENS = listOf(

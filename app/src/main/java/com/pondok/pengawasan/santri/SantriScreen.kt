@@ -275,7 +275,13 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
         StatusCard(protectionOn)
         ProblemCard()
 
-        val allAllowed = protectionOn && vpnAllowed && batteryFree && locationOk && cameraOk
+        var autostartDone by remember { mutableStateOf(store.autostartDone) }
+        fun markAutostart(done: Boolean) {
+            store.autostartDone = done
+            autostartDone = done
+        }
+        val allAllowed = protectionOn && vpnAllowed && batteryFree && locationOk && cameraOk &&
+            (autostartDone || !Autostart.needed())
         Section("Izin aplikasi", if (allAllowed) Neo.Green else Neo.Yellow) {
             Text(if (allAllowed) "Semua izin sudah aktif." else "Ketuk yang kuning sampai semuanya hijau.")
             PermitButton(protectionOn, "Aksesibilitas aktif", "Aktifkan Aksesibilitas") {
@@ -293,12 +299,17 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
             }
             PermitButton(batteryFree, "Baterai tanpa batasan", "Izinkan jalan di latar belakang") { askBattery() }
             if (Autostart.needed()) {
-                NeoButton(compact = true, color = Neo.Yellow, modifier = Modifier.fillMaxWidth(), onClick = {
+                PermitButton(autostartDone, "Autostart dinyalakan", "Nyalakan Autostart") {
+                    markAutostart(false) // dibuka lagi = bisa berubah, jadi ditandai ulang
                     store.allowSetup()
                     Autostart.open(context)
-                }) { Text("Buka pengaturan Autostart") }
-                Text("Autostart: nyalakan untuk aplikasi ini. Statusnya tidak bisa dicek otomatis.",
-                    style = MaterialTheme.typography.bodySmall)
+                }
+                if (!autostartDone) {
+                    Text("Autostart tidak bisa dicek otomatis. Setelah dinyalakan, kembali ke sini lalu tandai.",
+                        style = MaterialTheme.typography.bodySmall)
+                    NeoButton(compact = true, color = Neo.Blue, modifier = Modifier.toEnd(),
+                        onClick = { markAutostart(true) }) { Text("Sudah saya nyalakan") }
+                }
             }
             PermitButton(locationOk, "Lokasi diizinkan", "Izinkan lokasi") { askLocation() }
             if (!locationOk) {

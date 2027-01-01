@@ -212,6 +212,11 @@ class RulesStore(context: Context) {
         get() = prefs.getBoolean("popup_held", false)
         set(value) { if (value != popupHeld) prefs.edit().putBoolean("popup_held", value).apply() }
 
+    /** Ditandai ustadz sendiri: Android tidak bisa mengecek Autostart. */
+    var autostartDone: Boolean
+        get() = prefs.getBoolean("autostart_done", false)
+        set(value) = prefs.edit().putBoolean("autostart_done", value).apply()
+
     /** Hash daftar aplikasi yang terakhir dikirim, supaya tidak dikirim berulang-ulang. */
     var sentAppsHash: Int
         get() = prefs.getInt("apps_hash", 0)
