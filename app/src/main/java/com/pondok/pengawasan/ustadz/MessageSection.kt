@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,9 +47,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Kirim bel, teks yang dibacakan, atau rekaman suara ustadz ke HP santri. */
+/** Form kirim bel, teks, atau rekaman suara ustadz ke HP santri. */
 @Composable
-fun MessageSection(api: ApiClient, deviceId: Int) {
+fun MessageComposer(api: ApiClient, deviceId: Int, everyone: Boolean, onSent: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -61,21 +62,7 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
     var must by remember { mutableStateOf(false) }
     var volume by remember { mutableStateOf(60) }
     var confirmAll by remember { mutableStateOf(false) }
-    var replies by remember { mutableStateOf<JSONObject?>(null) }
-    var page by remember { mutableStateOf(1) }
-    var loading by remember { mutableStateOf(true) }
-    var refresh by remember { mutableStateOf(0) }
-    var deleting by remember { mutableStateOf(0L) }
     var pending by remember { mutableStateOf<Pair<() -> Unit, () -> Unit>?>(null) }
-
-    LaunchedEffect(deviceId, page, refresh) {
-        loading = true
-        while (true) {
-            runCatching { withContext(Dispatchers.IO) { api.replies(deviceId, page) } }.onSuccess { replies = it }
-            loading = false
-            delay(10_000)
-        }
-    }
 
     fun send(action: () -> Unit, after: () -> Unit) {
         // Ke semua HP harus ditekan dua kali.
@@ -89,7 +76,8 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             runCatching { withContext(Dispatchers.IO) { action() } }
                 .onSuccess {
                     after()
-                    message = "Terkirim. Berbunyi saat HP santri mengambilnya."
+                    message = "Terkirim. Sampai saat HP santri mengambilnya."
+                    onSent()
                 }
                 .onFailure { message = "Gagal: ${it.message}" }
         }
@@ -127,25 +115,13 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
     }
 
     pending?.let { (action, after) ->
-        NeoDialog("Kirim ke SEMUA HP?", "Pesan akan berbunyi di semua HP santri.", ok = "Kirim", okColor = Neo.Green,
+        NeoDialog("Kirim ke SEMUA HP?", "Pesan akan dikirim ke semua HP santri.", ok = "Kirim", okColor = Neo.Green,
             onDismiss = { pending = null }) {
             pending = null
             confirmAll = true
             send(action, after)
         }
     }
-    if (deleting != 0L) {
-        NeoDialog("Hapus pesan?", "Pesan atau balasan santri ini dihapus.", ok = "Hapus", onDismiss = { deleting = 0L }) {
-            val id = deleting
-            deleting = 0L
-            scope.launch {
-                runCatching { withContext(Dispatchers.IO) { api.deleteReply(id) } }
-                    .onSuccess { refresh++ }
-                    .onFailure { message = "Gagal: ${it.message}" }
-            }
-        }
-    }
-
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) start() else message = "Izin mikrofon ditolak"
     }
@@ -158,8 +134,8 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
 
     val target = if (toAll) null else deviceId
 
-    Section("Kirim pesan ke HP santri", Neo.Orange) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (everyone) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(toAll, { toAll = it })
                 Text("Kirim ke semua HP")
             }
@@ -179,17 +155,17 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             }
             Text("Wajib dibalas: HP tidak bisa dipakai sampai santri membalas. Telepon, SMS, dan darurat tetap bisa.",
                 style = MaterialTheme.typography.bodySmall)
-            Text("Keras suara di HP santri: $volume%")
-            Slider(volume.toFloat(), { volume = it.roundToInt() }, valueRange = 10f..100f, steps = 8)
-            NeoButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            Text("Keras suara di HP santri: " + if (volume == 0) "tanpa suara" else "$volume%")
+            Slider(volume.toFloat(), { volume = it.roundToInt() }, valueRange = 0f..100f, steps = 9)
+            NeoButton(enabled = volume > 0, modifier = Modifier.fillMaxWidth(), onClick = {
                 send({ api.sendMessage(target, "bell", reply = allowReply, must = must, volume = volume) }) {}
             }) { Text("Bunyikan bel") }
-            NeoField(text, { text = it.take(300) }, label = { Text("Teks yang akan dibacakan") },
+            NeoField(text, { text = it.take(300) }, label = { Text("Teks pesan") },
                 modifier = Modifier.fillMaxWidth())
             NeoButton(color = Neo.Blue, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                 send({ api.sendMessage(target, "text", text.trim(), allowReply, must, volume) }) { text = "" }
-            }) { Text("Kirim sebagai suara") }
-            NeoButton(color = Neo.Pink, modifier = Modifier.fillMaxWidth(), onClick = {
+            }) { Text(if (volume == 0) "Kirim tanpa suara" else "Kirim sebagai suara") }
+            NeoButton(color = Neo.Pink, enabled = volume > 0 || recorder != null, modifier = Modifier.fillMaxWidth(), onClick = {
                 when {
                     recorder != null -> stop()
                     context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -198,11 +174,47 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
                 }
             }) { Text(if (recorder != null) "Selesai merekam (maks. 30 detik)" else "Mulai rekam suara") }
             if (recorded) {
-                NeoButton(color = Neo.Green, modifier = Modifier.fillMaxWidth(), onClick = {
+                NeoButton(color = Neo.Green, enabled = volume > 0, modifier = Modifier.fillMaxWidth(), onClick = {
                     send({ api.sendVoice(target, file, allowReply, must, volume) }) { recorded = false }
                 }) { Text("Kirim rekaman") }
             }
             if (message.isNotEmpty()) Text(message)
+        }
+}
+
+/** Bagian pesan di halaman satu HP: kirim, dan daftar pesan dari santri itu. */
+@Composable
+fun MessageSection(api: ApiClient, deviceId: Int) {
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf("") }
+    var replies by remember { mutableStateOf<JSONObject?>(null) }
+    var page by remember { mutableStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
+    var refresh by remember { mutableStateOf(0) }
+    var deleting by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(deviceId, page, refresh) {
+        loading = true
+        while (true) {
+            runCatching { withContext(Dispatchers.IO) { api.replies(deviceId, page) } }.onSuccess { replies = it }
+            loading = false
+            delay(10_000)
+        }
+    }
+    if (deleting != 0L) {
+        NeoDialog("Hapus pesan?", "Pesan atau balasan santri ini dihapus.", ok = "Hapus", onDismiss = { deleting = 0L }) {
+            val id = deleting
+            deleting = 0L
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { api.deleteReply(id) } }
+                    .onSuccess { refresh++ }
+                    .onFailure { message = "Gagal: ${it.message}" }
+            }
+        }
+    }
+
+    Section("Kirim pesan ke HP santri", Neo.Orange) {
+        MessageComposer(api, deviceId, everyone = true) {}
     }
 
     Section("Pesan dari santri", Neo.Blue) {
@@ -238,5 +250,6 @@ fun MessageSection(api: ApiClient, deviceId: Int) {
             }
         }
         pager()
+        if (message.isNotEmpty()) Text(message)
     }
 }

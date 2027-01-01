@@ -130,7 +130,8 @@ class ReplyActivity : ComponentActivity() {
             Text(if (must) "Wajib dibalas" else "Balas pesan ustadz", style = MaterialTheme.typography.headlineMedium)
             if (must) Text("HP bisa dipakai lagi setelah kamu membalas pesan ustadz ini:")
             Text(message, style = MaterialTheme.typography.titleLarge)
-            if (must) {
+            // Pesan tanpa suara tidak punya tombol putar.
+            if (must && RulesStore(this@ReplyActivity).mustReply?.optInt("volume", 100) != 0) {
                 NeoButton(color = Neo.Blue, modifier = Modifier.toEnd(), onClick = {
                     Messenger.replay(this@ReplyActivity, message)
                 }) { Text("Putar lagi pesannya") }

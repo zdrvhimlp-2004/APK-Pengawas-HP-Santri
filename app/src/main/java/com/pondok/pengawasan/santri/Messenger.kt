@@ -64,7 +64,8 @@ object Messenger {
         val saved = savedVoice(context)
         if (must) saved.delete()
         try {
-            loud(context, volume) {
+            // Volume 0 = tanpa suara: cukup notifikasinya.
+            if (volume > 0) loud(context, volume) {
                 when (kind) {
                     "bell" -> bell(context)
                     "voice" -> playFile(file)
@@ -91,7 +92,7 @@ object Messenger {
         thread {
             runCatching {
                 val volume = RulesStore(app).mustReply?.optInt("volume", 100) ?: 100
-                loud(app, volume) { if (savedVoice(app).exists()) playFile(savedVoice(app)) else speak(app, text) }
+                if (volume > 0) loud(app, volume) { if (savedVoice(app).exists()) playFile(savedVoice(app)) else speak(app, text) }
             }
         }
     }

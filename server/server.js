@@ -104,6 +104,7 @@ for (const [table, column, type] of [['messages', 'reply', 'INTEGER NOT NULL DEF
   ['messages', 'must', 'INTEGER NOT NULL DEFAULT 0'], ['messages', 'volume', 'INTEGER NOT NULL DEFAULT 100'],
   ['devices', 'must_reply', 'TEXT'],
   ['replies', 'kind', "TEXT NOT NULL DEFAULT 'reply'"], ['replies', 'uid', 'TEXT'],
+  ['replies', 'answered', 'INTEGER'], ['replies', 'answer', 'TEXT'],
   ['devices', 'track_wait', 'INTEGER'], ['devices', 'track_until', 'INTEGER'],
   ['devices', 'hwid', 'TEXT'], ['devices', 'info', 'TEXT'], ['devices', 'owner', "TEXT NOT NULL DEFAULT ''"]]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) {
@@ -655,8 +656,28 @@ function cleanMessages() {
   }
 }
 
-/** Keras suara di HP santri, 10-100 persen. Kosong (panel/APK lama) = 100. */
-const volumeOf = (value) => Math.min(100, Math.max(10, Math.round(Number(value)) || 100));
+/** Keras suara di HP santri, 0-100 persen (0 = tanpa suara). Kosong (panel/APK lama) = 100. */
+const volumeOf = (value) => {
+  const number = value === null || value === undefined || value === '' ? NaN : Math.round(Number(value));
+  return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 100;
+};
+
+/** Pesan santri yang belum dijawab dianggap terjawab begitu ustadz mengirim teks/suara ke HP itu. */
+const markAnswered = (deviceId, answer) => db.prepare(
+  "UPDATE replies SET answered = ?, answer = ? WHERE device_id = ? AND kind = 'message' AND answered IS NULL")
+  .run(Date.now(), answer, deviceId);
+
+function listInbox(params) {
+  const done = params.get('status') === 'sudah';
+  const count = (sql) => db.prepare(`SELECT COUNT(*) AS n FROM replies WHERE kind = 'message' AND answered IS ${sql}`).get().n;
+  const pending = count('NULL');
+  const answered = count('NOT NULL');
+  const { offset, ...info } = pageInfo(done ? answered : pending, 10, params.get('page'));
+  const messages = db.prepare(`SELECT r.id, r.device_id AS deviceId, d.name, d.owner, r.text, r.time, r.answered, r.answer
+    FROM replies r JOIN devices d ON d.id = r.device_id
+    WHERE r.kind = 'message' AND r.answered IS ${done ? 'NOT NULL' : 'NULL'} ORDER BY r.id DESC LIMIT 10 OFFSET ?`).all(offset);
+  return { messages, ...info, pending, answered, keepDays: getSettings().keepDays };
+}
 
 /** options.must = santri wajib membalas: HP terkunci sampai dibalas (telepon, SMS, dan darurat tetap bisa). */
 function addMessage(deviceId, kind, textValue, file, options = {}) {
@@ -673,6 +694,7 @@ function addMessage(deviceId, kind, textValue, file, options = {}) {
 
 function sendMessage(device, body) {
   const options = { reply: body.reply === true, must: body.must === true, volume: body.volume };
+  if (body.kind === 'bell' && volumeOf(body.volume) === 0) throw bad('Bel tidak bisa tanpa suara');
   if (body.kind === 'bell') return addMessage(device.id, 'bell', '', null, options);
   if (body.kind === 'text') return addMessage(device.id, 'text', text(body.text, 'pesan', 300), null, options);
   throw bad('Jenis pesan tidak valid');
@@ -740,6 +762,7 @@ function listReplies(deviceId, wanted) {
 async function receiveVoice(req, deviceId, options) {
   requireUstadz(req);
   const targets = deviceId === 'all' ? allDevices() : [findDevice(deviceId)];
+  if (volumeOf(options.volume) === 0) throw bad('Rekaman suara tidak bisa dikirim tanpa suara');
   const data = await readBody(req, MAX_VOICE);
   const head = data.subarray(0, 12).toString('latin1');
   const ext = data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) ? 'webm'
@@ -754,6 +777,7 @@ async function receiveVoice(req, deviceId, options) {
     fs.writeFileSync(path.join(MEDIA_DIR, name), data, { mode: 0o600 });
     try {
       addMessage(device.id, 'voice', '', name, options);
+      if (deviceId !== 'all') markAnswered(device.id, 'Rekaman suara');
       count++;
     } catch (error) {
       removeFile(name);
@@ -999,7 +1023,8 @@ function listDevices(params) {
   const found = all.filter((d) => `${d.name}\n${d.owner}\n${d.code || ''}\n${Object.values(d.info || {}).join(' ')}\n${d.className}\n${d.currentApp}\n${statusWords(d)}`.toLowerCase().includes(q));
   const { offset, ...info } = pageInfo(found.length, 10, params.get('page'));
   const safe = all.filter((d) => statusWords(d).endsWith('aman')).length;
-  return { devices: found.slice(offset, offset + 10), ...info, stats: { total: all.length, safe } };
+  const unanswered = db.prepare("SELECT COUNT(*) AS n FROM replies WHERE kind = 'message' AND answered IS NULL").get().n;
+  return { devices: found.slice(offset, offset + 10), ...info, stats: { total: all.length, safe }, unanswered };
 }
 
 // ---------- Logika ----------
@@ -1685,6 +1710,7 @@ function webApp() {
     let page = 1;
     let ticket = 0;
     const bell = button([icon('bell'), 'Peringatan'], () => showAlerts(), 'yellow mini');
+    const chat = button('Pesan', () => showInbox(), 'green');
     const stats = el('div', { className: 'stats' }, skeletons());
     const search = el('input', { type: 'search', placeholder: 'Cari santri, nama HP, merek, kelas, status...' });
     const list = paged();
@@ -1692,6 +1718,7 @@ function webApp() {
       el('header', {}, mascot(), el('h1', {}, 'Daftar HP'), bell),
       el('nav', { className: 'actions' },
         button('Pengaturan', () => showSettings(), 'blue'),
+        chat,
         button('Keluar', async () => {
           await api('POST', '/api/logout').catch(() => {});
           showLogin();
@@ -1726,6 +1753,7 @@ function webApp() {
         (n) => { page = n; load(); });
 
         bell.replaceChildren(icon('bell'), 'Peringatan (' + alerts.total + ')');
+        chat.textContent = data.unanswered ? 'Pesan (' + data.unanswered + ')' : 'Pesan';
         // Peringatan yang baru datang langsung muncul di kanan atas.
         if (knownAlert !== null) {
           alerts.alerts.filter((a) => a.id > knownAlert).slice(0, 3).reverse().forEach((a) => toast(a.message, 'bad'));
@@ -1740,6 +1768,67 @@ function webApp() {
     search.oninput = debounce(() => { page = 1; list.busy(); load(); });
     load();
     timer = setInterval(load, 30000);
+  }
+
+  /** Pesan dari semua santri, dipisah belum dan sudah dijawab. Dijawab langsung di bawah pesannya. */
+  function showInbox() {
+    const mine = newView();
+    let page = 1;
+    let status = 'belum';
+    let open = 0; // pesan yang sedang dijawab
+    let ticket = 0;
+    const list = paged();
+    const choose = (value) => () => { status = value; page = 1; open = 0; list.busy(); load(); };
+    const waiting = button('Belum dijawab', choose('belum'));
+    const done = button('Sudah dijawab', choose('sudah'));
+    root.replaceChildren(
+      button([icon('back'), 'Daftar HP'], () => showList(), 'purple'),
+      el('header', {}, mascot(), el('h1', {}, 'Pesan')),
+      el('div', { className: 'tabs' }, waiting, done),
+      group('Pesan santri', 'green', list.node));
+
+    let data = null;
+    function draw() {
+      waiting.textContent = 'Belum dijawab (' + data.pending + ')';
+      done.textContent = 'Sudah dijawab (' + data.answered + ')';
+      waiting.className = status === 'belum' ? 'pink' : '';
+      done.className = status === 'sudah' ? 'pink' : '';
+      list.keep('Dihapus otomatis setelah ' + data.keepDays + ' hari.');
+      list.show(data.page, data.pages, data.messages.map((m, i) => el('div', { className: 'phone-message' },
+        el('div', { className: 'row start' },
+          numberAt(data.page, i),
+          el('span', { className: 'grow' },
+            el('small', {}, m.name + (m.owner ? ' (' + m.owner + ')' : '') + ', ' + time(m.time)),
+            m.text,
+            m.answered ? el('small', {}, 'Dijawab ' + time(m.answered) + ': ' + m.answer) : null)),
+        el('div', { className: 'actions' },
+          button(open === m.id ? 'Tutup' : m.answered ? 'Jawab lagi' : 'Jawab',
+            () => { open = open === m.id ? 0 : m.id; draw(); }, 'blue mini'),
+          button('Hapus', async () => {
+            if (!await popup({ title: 'Hapus pesan?', ok: 'Hapus', message: m.text })) return;
+            api('DELETE', '/api/replies/' + m.id).then(load, (e) => toast(e.message, 'bad', 'message'));
+          }, 'pink mini')),
+        open === m.id ? composer({ id: m.deviceId }, false, () => { open = 0; load(); }) : null)),
+      status === 'belum' ? 'Tidak ada pesan yang menunggu jawaban.' : 'Belum ada pesan yang dijawab.',
+      (n) => { page = n; open = 0; load(); });
+    }
+    async function load() {
+      const mineTicket = ++ticket;
+      try {
+        const next = await api('GET', '/api/inbox?status=' + status + '&page=' + page);
+        if (mine !== view || mineTicket !== ticket) return;
+        data = next;
+        page = data.page;
+        draw();
+      } catch (e) {
+        if (mineTicket !== ticket) return;
+        list.failed();
+        if (mine === view) toast(e.message, 'bad', 'message');
+      }
+    }
+    load();
+    // Jangan menggambar ulang saat sedang menjawab, supaya ketikan dan rekaman tidak hilang.
+    timer = setInterval(() => { if (!open) load(); }, 10000);
   }
 
   function showAlerts() {
@@ -2245,7 +2334,7 @@ function webApp() {
   }
 
   /** Kirim bel, teks yang dibacakan, atau rekaman suara ke HP santri. */
-  function messagePanel(device) {
+  function composer(device, everyone, done) {
     const input = el('textarea', { maxLength: 300, rows: 3, placeholder: 'Contoh: Ahmad, segera ke masjid' });
     const player = el('audio', { controls: true, hidden: true });
     const base = '/api/devices/' + device.id;
@@ -2254,20 +2343,24 @@ function webApp() {
     const mustReply = el('input', { type: 'checkbox' });
     mustReply.onchange = () => { if (mustReply.checked) allowReply.checked = true; };
     allowReply.onchange = () => { if (!allowReply.checked) mustReply.checked = false; };
-    const mustBox = el('div');
-    const volume = el('input', { type: 'range', min: 10, max: 100, step: 10, value: 60 });
+    const volume = el('input', { type: 'range', min: 0, max: 100, step: 10, value: 60 });
     const volumeText = el('b', {}, '60%');
-    volume.oninput = () => { volumeText.textContent = volume.value + '%'; };
+    volume.oninput = () => {
+      const silent = volume.value === '0';
+      volumeText.textContent = silent ? 'tanpa suara' : volume.value + '%';
+      bellButton.disabled = record.disabled = sendVoice.disabled = silent;
+      textButton.textContent = silent ? 'Kirim tanpa suara' : 'Kirim sebagai suara';
+    };
     const tick = (box, label) => el('label', { className: 'check' }, box, el('span', {}, label));
     const sent = (result) => toast('Terkirim' + (result && result.count !== undefined ? ' ke ' + result.count + ' HP' : '')
-      + '. Berbunyi saat HP santri mengambilnya.', 'info', 'message');
+      + '. Sampai saat HP santri mengambilnya.', 'info', 'message');
     const fail = (e) => toast(e.message, 'bad', 'message');
     const sure = async () => !toEveryone.checked || popup({ title: 'Kirim ke SEMUA HP?', ok: 'Kirim', tone: 'green',
-      message: 'Pesan akan berbunyi di semua HP santri.' });
+      message: 'Pesan akan dikirim ke semua HP santri.' });
     const send = async (body) => {
       if (!await sure()) return;
       api('POST', toEveryone.checked ? '/api/broadcast' : base + '/messages', { ...body, reply: allowReply.checked, must: mustReply.checked, volume: Number(volume.value) })
-        .then((result) => { input.value = ''; sent(toEveryone.checked ? result : null); }, fail);
+        .then((result) => { input.value = ''; sent(toEveryone.checked ? result : null); done(); }, fail);
     };
 
     let recorder = null;
@@ -2283,6 +2376,7 @@ function webApp() {
         voice = null;
         player.hidden = sendVoice.hidden = true;
         sent(toEveryone.checked ? result : null);
+        done();
       } catch (e) {
         fail(e);
       }
@@ -2316,6 +2410,26 @@ function webApp() {
       }
     }, 'pink wide');
 
+    const bellButton = button('Bunyikan bel', () => send({ kind: 'bell' }), 'yellow wide gap');
+    const textButton = button('Kirim sebagai suara', () => (input.value.trim() ? send({ kind: 'text', text: input.value.trim() })
+      : toast('Tulis pesannya dulu', 'bad', 'message')), 'blue wide');
+    return el('div', {},
+      everyone ? tick(toEveryone, 'Kirim ke semua HP') : null,
+      tick(allowReply, 'Santri boleh membalas'),
+      tick(mustReply, 'Wajib dibalas'),
+      el('p', { className: 'small' }, 'Wajib dibalas: HP tidak bisa dipakai sampai santri membalas. Telepon, SMS, dan darurat tetap bisa.'),
+      el('label', { className: 'field' }, el('span', {}, 'Keras suara di HP santri: ', volumeText), volume),
+      bellButton,
+      field('Teks pesan', input),
+      textButton,
+      record, player, sendVoice);
+  }
+
+  /** Bagian pesan di halaman satu HP: kirim, dan daftar pesan dari santri itu. */
+  function messagePanel(device) {
+    const base = '/api/devices/' + device.id;
+    const mustBox = el('div');
+    const fail = (e) => toast(e.message, 'bad', 'message');
     let page = 1;
     const list = paged();
     async function load() {
@@ -2343,17 +2457,7 @@ function webApp() {
     }
 
     const node = el('div', {},
-      panel('Kirim pesan ke HP santri', 'orange',
-        tick(toEveryone, 'Kirim ke semua HP'),
-        tick(allowReply, 'Santri boleh membalas'),
-        tick(mustReply, 'Wajib dibalas'),
-        el('p', { className: 'small' }, 'Wajib dibalas: HP tidak bisa dipakai sampai santri membalas. Telepon, SMS, dan darurat tetap bisa.'),
-        el('label', { className: 'field' }, el('span', {}, 'Keras suara di HP santri: ', volumeText), volume),
-        button('Bunyikan bel', () => send({ kind: 'bell' }), 'yellow wide gap'),
-        field('Teks yang akan dibacakan', input),
-        button('Kirim sebagai suara', () => (input.value.trim() ? send({ kind: 'text', text: input.value.trim() })
-          : toast('Tulis pesannya dulu', 'bad', 'message')), 'blue wide'),
-        record, player, sendVoice),
+      panel('Kirim pesan ke HP santri', 'orange', composer(device, true, () => {})),
       panel('Pesan dari santri', 'blue', mustBox, list.node));
     return { node, load };
   }
@@ -3046,6 +3150,7 @@ const CSS = `
   .rows { display: flex; flex-direction: column; gap: 14px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; background: var(--cream);
          border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+  .phone-message > .actions { margin: 8px 0 12px; }
   .row.start { justify-content: flex-start; } .row.start .badge { min-width: 88px; text-align: center; }
   button.card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; text-align: left;
                 background: var(--cream); border-radius: 18px; padding: 14px 16px; box-shadow: 6px 6px 0 var(--ink); overflow-wrap: anywhere; }
@@ -3247,6 +3352,10 @@ function route(req, url, body) {
     requireUstadz(req);
     return toAll((device) => sendMessage(device, body));
   }
+  if (key === 'GET /api/inbox') {
+    requireUstadz(req);
+    return listInbox(url.searchParams);
+  }
   const reply = /^\/api\/replies\/(\d{1,12})$/.exec(url.pathname);
   if (req.method === 'DELETE' && reply) {
     requireUstadz(req);
@@ -3372,7 +3481,11 @@ function route(req, url, body) {
     }
     if (req.method === 'POST' && sub === '/pause') return requestPause(device, body);
     if (req.method === 'GET' && sub === '/replies') return listReplies(device.id, url.searchParams.get('page'));
-    if (req.method === 'POST' && sub === '/messages') return sendMessage(device, body);
+    if (req.method === 'POST' && sub === '/messages') {
+      const result = sendMessage(device, body);
+      if (body.kind === 'text') markAnswered(device.id, body.text.trim().slice(0, 300));
+      return result;
+    }
     if (req.method === 'POST' && sub === '/apply') return applyRules(device, body);
     if (req.method === 'POST' && sub === '/locate') {
       db.prepare('UPDATE devices SET locate_at = ? WHERE id = ?').run(Date.now(), device.id);

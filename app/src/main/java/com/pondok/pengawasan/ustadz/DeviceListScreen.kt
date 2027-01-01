@@ -71,6 +71,7 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
     var page by remember { mutableStateOf(1) }
     var loading by remember { mutableStateOf(true) }
     var showAlerts by remember { mutableStateOf(false) }
+    var showInbox by remember { mutableStateOf(false) }
 
     // Segarkan tiap 30 detik selama layar ini terbuka.
     LaunchedEffect(api, query, page) {
@@ -92,7 +93,10 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
     }
     var showMap by remember { mutableStateOf(false) }
     if (showMap) AllPhonesDialog(api) { showMap = false }
-    BackHandler(enabled = showAlerts) { showAlerts = false }
+    BackHandler(enabled = showAlerts || showInbox) {
+        showAlerts = false
+        showInbox = false
+    }
 
     val devices = result?.getJSONArray("devices")?.objects().orEmpty()
 
@@ -102,8 +106,8 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (showAlerts) item {
-            NeoButton(compact = true, color = Neo.Purple, onClick = { showAlerts = false }) {
+        if (showAlerts || showInbox) item {
+            NeoButton(compact = true, color = Neo.Purple, onClick = { showAlerts = false; showInbox = false }) {
                 Symbol(R.drawable.ic_back)
                 Text("Daftar HP")
             }
@@ -112,7 +116,7 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Mascot(48.dp, Modifier.padding(end = 8.dp))
                 Text(
-                    if (showAlerts) "Peringatan" else "Daftar HP",
+                    if (showAlerts) "Peringatan" else if (showInbox) "Pesan" else "Daftar HP",
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -122,9 +126,17 @@ fun DeviceListScreen(api: ApiClient, onOpen: (Int) -> Unit, onLogout: () -> Unit
             item { AlertList(api) { fab = it } }
             return@LazyColumn
         }
+        if (showInbox) {
+            item { InboxList(api) }
+            return@LazyColumn
+        }
         item {
             ButtonRow {
                 NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Purple, onClick = onLogout) { Text("Keluar") }
+                NeoButton(compact = true, modifier = Modifier.weight(1f), color = Neo.Green, onClick = { showInbox = true }) {
+                    val waiting = result?.optInt("unanswered") ?: 0
+                    Text(if (waiting > 0) "Pesan ($waiting)" else "Pesan")
+                }
                 NeoButton(compact = true, modifier = Modifier.weight(1f), onClick = { showAlerts = true }) {
                     Symbol(R.drawable.ic_bell)
                     Text("Peringatan")

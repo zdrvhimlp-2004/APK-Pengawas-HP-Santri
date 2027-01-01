@@ -179,6 +179,9 @@ class ApiClient(baseUrl: String, var token: String = "") {
 
     fun replies(deviceId: Int, page: Int): JSONObject = request("GET", "/api/devices/$deviceId/replies?page=$page")
 
+    /** Pesan semua santri. status: "belum" atau "sudah" dijawab. */
+    fun inbox(status: String, page: Int): JSONObject = request("GET", "/api/inbox?status=$status&page=$page")
+
     fun deleteReply(id: Long) {
         request("DELETE", "/api/replies/$id")
     }
