@@ -28,6 +28,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -45,6 +46,9 @@ class BlockerService : AccessibilityService() {
     private lateinit var store: RulesStore
     private val handler = Handler(Looper.getMainLooper())
     private val network = Executors.newSingleThreadExecutor()
+
+    /** Menulis catatan kejadian ke berkas, di luar main thread. Dipisah dari network supaya tidak antre sinkron. */
+    private val logger = Executors.newSingleThreadExecutor()
     private var foreground = ""
     private var allowed: Set<String> = emptySet()
     private var installerSet: Set<String> = emptySet()
@@ -57,24 +61,31 @@ class BlockerService : AccessibilityService() {
 
     /** Layar balasan sudah diminta tetapi belum terlihat. */
     private var replyWaiting = false
-    private val replyCheck = Runnable { if (!mustReply()) enforce(foreground) }
+    private val replyCheck = Runnable { safely { if (!mustReply()) enforce(foreground) } }
 
     /** Setelah menutup aplikasi, pastikan aplikasinya benar-benar hilang dari layar. */
     private var closeTries = 0
     private val cover by lazy { BlockCover(this) }
     private val closeCheck = Runnable {
-        val pkg = onScreen
-        if (closeTries < MAX_CLOSE_TRIES && getSystemService(PowerManager::class.java).isInteractive &&
-            isForbidden(pkg)
-        ) {
-            closeTries++
-            activeReason(pkg)?.let { close(pkg, it) }
+        safely {
+            val pkg = onScreen
+            if (closeTries < MAX_CLOSE_TRIES && getSystemService(PowerManager::class.java).isInteractive &&
+                isForbidden(pkg)
+            ) {
+                closeTries++
+                activeReason(pkg)?.let { close(pkg, it) }
+            }
         }
     }
 
     /** Tiap 15 detik: jam terkunci bisa mulai saat aplikasi sudah terbuka. */
     private val tick = object : Runnable {
         override fun run() {
+            safely { check() }
+            handler.postDelayed(this, 15_000)
+        }
+
+        private fun check() {
             val screenOn = getSystemService(PowerManager::class.java).isInteractive
             refreshStatus(this@BlockerService)
             // Layar mati = izin buka dengan sandi berakhir.
@@ -84,7 +95,6 @@ class BlockerService : AccessibilityService() {
             if (!network.isShutdown && Sync.due(this@BlockerService)) {
                 network.execute { Sync.run(this@BlockerService) }
             }
-            handler.postDelayed(this, 15_000)
         }
     }
 
@@ -106,6 +116,7 @@ class BlockerService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         cover.hide()
         network.shutdown()
+        logger.shutdown()
         super.onDestroy()
     }
 
@@ -175,6 +186,23 @@ class BlockerService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        safely { handle(event) }
+    }
+
+    /** Satu kesalahan tidak boleh mematikan layanan: dicatat di logcat, lalu lanjut. */
+    private inline fun safely(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.e("BlockerService", "Gagal memproses", e)
+        }
+    }
+
+    private fun logEvent(type: String, name: String) {
+        logger.execute { safely { EventLog.add(this, type, name) } }
+    }
+
+    private fun handle(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (store.mode != RulesStore.MODE_SANTRI) return
@@ -245,7 +273,7 @@ class BlockerService : AccessibilityService() {
     private fun trackForeground(pkg: String) {
         val label = appLabel(pkg)
         if (label != null) {
-            if (pkg != foreground) EventLog.add(this, "app", label)
+            if (pkg != foreground) logEvent("app", label)
             foreground = pkg
             store.currentApp = label
         } else if (pkg in homePackages(this)) {
@@ -306,18 +334,20 @@ class BlockerService : AccessibilityService() {
         }
         foreground = ""
         store.currentApp = ""
-        EventLog.add(this, "blocked", appLabel(pkg) ?: pkg)
+        logEvent("blocked", appLabel(pkg) ?: pkg)
         if (withCode) {
             cover.show("Membuka layar sandi...")
             runCatching { UnlockActivity.show(this, pkg, appLabel(pkg) ?: "Aplikasi ini") }
             // Layar sandi ditahan HP: aplikasinya tetap harus tertutup.
             handler.postDelayed({
-                if (UnlockActivity.showing) {
-                    store.popupHeld = false
-                    cover.hide()
-                } else if (onScreen == pkg && (unlocked[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
-                    store.popupHeld = true
-                    close(pkg, message)
+                safely {
+                    if (UnlockActivity.showing) {
+                        store.popupHeld = false
+                        cover.hide()
+                    } else if (onScreen == pkg && (unlocked[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
+                        store.popupHeld = true
+                        close(pkg, message)
+                    }
                 }
             }, 1500)
         } else {

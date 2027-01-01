@@ -74,6 +74,12 @@ fun SantriHomeScreen(protectionOn: Boolean, onUstadzMenu: () -> Unit) {
         Mascot(110.dp, Modifier.align(Alignment.CenterHorizontally))
         Text("HP ini dipantau", style = MaterialTheme.typography.headlineMedium)
         StatusCard(protectionOn)
+        if (!protectionOn) {
+            NeoButton(color = Neo.Yellow, modifier = Modifier.fillMaxWidth(), onClick = {
+                store.allowSetup()
+                runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            }) { Text("Aktifkan Aksesibilitas") }
+        }
         ProblemCard()
         // Jalan cadangan kalau HP menahan layar balasan yang muncul sendiri.
         var mustReply by remember { mutableStateOf(store.mustReply != null) }
@@ -286,6 +292,14 @@ fun SantriAdminScreen(protectionOn: Boolean, onClose: () -> Unit, onResetMode: (
                 }
             }
             PermitButton(batteryFree, "Baterai tanpa batasan", "Izinkan jalan di latar belakang") { askBattery() }
+            if (Autostart.needed()) {
+                NeoButton(compact = true, color = Neo.Yellow, modifier = Modifier.fillMaxWidth(), onClick = {
+                    store.allowSetup()
+                    Autostart.open(context)
+                }) { Text("Buka pengaturan Autostart") }
+                Text("Autostart: nyalakan untuk aplikasi ini. Statusnya tidak bisa dicek otomatis.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             PermitButton(locationOk, "Lokasi diizinkan", "Izinkan lokasi") { askLocation() }
             if (!locationOk) {
                 Text("Lokasi: ketuk 2 kali, lalu pilih \"Izinkan sepanjang waktu\".", style = MaterialTheme.typography.bodySmall)
