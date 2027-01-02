@@ -1132,6 +1132,10 @@ function savePause(device, body) {
   // Pesan tetap dikirim (HP hanya menampilkan notifikasi). Rekaman suara menunggu di sini sampai HP aktif
   // lagi, jadi umurnya diperbarui supaya tidak ikut terbuang setelah 1 jam.
   db.prepare("UPDATE messages SET created = ? WHERE device_id = ? AND kind = 'voice'").run(now, device.id);
+  // Rekaman yang masih menunggu sudah diberitahukan ke santri, jadi sudah boleh dibalas.
+  if (db.prepare("SELECT 1 FROM messages WHERE device_id = ? AND kind = 'voice' AND reply = 1").get(device.id)) {
+    db.prepare('UPDATE devices SET reply_until = ? WHERE id = ?').run(now + DAY, device.id);
+  }
   return { serverTime: now, rules: JSON.parse(device.rules), request: null, locate: false,
     sync: { on: screenOnMinutes, off: screenOffMinutes }, pause: pauseCommand(device, body),
     messages: pendingMessages(device.id) };
