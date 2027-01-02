@@ -56,6 +56,8 @@ object Sync {
                 )
                 store.saveServerTime(reply.getLong("serverTime"))
                 store.lastSync = System.currentTimeMillis()
+                // Selama nonaktif pesan ustadz hanya muncul sebagai notifikasi, tanpa dibacakan.
+                reply.optJSONArray("messages")?.let { Messenger.receive(app, it.objects(), quiet = true) }
                 applySettings(app, store, reply)
             }.isSuccess
         }

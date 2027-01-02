@@ -1129,8 +1129,12 @@ function savePause(device, body) {
     raiseAlerts([`${device.name}: pengawasan DINONAKTIFKAN SEMENTARA ${span}.`], device.id);
   }
   const { screenOnMinutes, screenOffMinutes } = getSettings();
+  // Pesan tetap dikirim (HP hanya menampilkan notifikasi). Rekaman suara menunggu di sini sampai HP aktif
+  // lagi, jadi umurnya diperbarui supaya tidak ikut terbuang setelah 1 jam.
+  db.prepare("UPDATE messages SET created = ? WHERE device_id = ? AND kind = 'voice'").run(now, device.id);
   return { serverTime: now, rules: JSON.parse(device.rules), request: null, locate: false,
-    sync: { on: screenOnMinutes, off: screenOffMinutes }, pause: pauseCommand(device, body) };
+    sync: { on: screenOnMinutes, off: screenOffMinutes }, pause: pauseCommand(device, body),
+    messages: pendingMessages(device.id) };
 }
 
 /** Perintah nonaktif/aktif dari panel admin. Dikirim terus sampai HP menyebut nomornya. */

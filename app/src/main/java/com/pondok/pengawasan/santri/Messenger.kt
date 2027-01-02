@@ -38,24 +38,33 @@ object Messenger {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    fun receive(context: Context, messages: List<JSONObject>) {
+    /** quiet = pengawasan sedang dinonaktifkan: notifikasi saja. */
+    fun receive(context: Context, messages: List<JSONObject>, quiet: Boolean = false) {
         val app = context.applicationContext
         messages.forEach { message ->
             val id = message.getLong("id")
             if (waiting.add(id)) queue.execute {
                 runCatching { play(app, id, message.getString("kind"), message.optString("text"),
-                    message.optInt("reply") == 1, message.optInt("must") == 1, message.optInt("volume", 100)) }
+                    message.optInt("reply") == 1, message.optInt("must") == 1, message.optInt("volume", 100), quiet) }
                 waiting.remove(id)
             }
         }
     }
 
-    private fun play(context: Context, id: Long, kind: String, text: String, reply: Boolean, must: Boolean, volume: Int) {
+    private fun play(context: Context, id: Long, kind: String, text: String, reply: Boolean, must: Boolean, volume: Int, quiet: Boolean) {
         val audio = context.getSystemService(AudioManager::class.java)
-        // Sedang menelepon: jangan diganggu, coba lagi di kiriman berikutnya.
-        if (audio.mode != AudioManager.MODE_NORMAL) return
         val store = RulesStore(context)
         val api = ApiClient(store.serverUrl, store.deviceToken)
+        if (quiet) {
+            // Rekaman tidak diambil dulu, supaya diputar setelah pengawasan aktif lagi.
+            if (kind == "voice") return notify(context, id, "Pesan suara, diputar setelah pengawasan aktif lagi", reply)
+            notify(context, id, if (kind == "text") text else "Bel", reply)
+            // Wajib balas baru mengunci setelah aktif lagi (server mengirimnya di laporan berikutnya).
+            api.messageDone(id)
+            return
+        }
+        // Sedang menelepon: jangan diganggu, coba lagi di kiriman berikutnya.
+        if (audio.mode != AudioManager.MODE_NORMAL) return
         val file = File(context.cacheDir, "pesan-$id")
         if (kind == "voice") file.writeBytes(api.messageFile(id))
 
@@ -194,6 +203,7 @@ object Messenger {
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle(if (reply) "Pesan dari ustadz (ketuk untuk membalas)" else "Pesan dari ustadz")
                 .setContentIntent(open)
+                .setOnlyAlertOnce(true) // rekaman yang menunggu tidak berulang-ulang memberi tahu
                 .setAutoCancel(true)
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))

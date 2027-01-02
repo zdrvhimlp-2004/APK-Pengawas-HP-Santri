@@ -288,6 +288,9 @@ berhenti, lalu aktif lagi otomatis. Ustadz mendapat peringatan saat dinonaktifka
 tidak perlu daftar ulang. Kalau saat itu tidak ada internet, peringatan baru terkirim setelah online
 (tidak terkirim kalau sudah diaktifkan lagi sebelum online).
 
+Selama nonaktif, pesan ustadz tetap sampai sebagai notifikasi saja (tidak dibacakan, tanpa bel). Rekaman suara
+diputar setelah aktif lagi. Pesan wajib balas baru mengunci setelah aktif lagi.
+
 ## Pesan ke HP santri
 
 Di menu **Layar & Lokasi** (web atau APK ustadz): bunyikan bel (makin keras), kirim teks yang dibacakan,

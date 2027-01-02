@@ -12,8 +12,8 @@ android {
         applicationId = "com.pondok.pengawasan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.11"
+        versionCode = 17
+        versionName = "0.11.1"
     }
 
     buildFeatures {
