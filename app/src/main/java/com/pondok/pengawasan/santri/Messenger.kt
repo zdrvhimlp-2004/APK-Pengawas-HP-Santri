@@ -9,7 +9,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.RingtoneManager
+import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.pondok.pengawasan.R
@@ -123,8 +123,7 @@ object Messenger {
 
     /** Bel sekitar 6 detik, makin lama makin keras. */
     fun bell(context: Context, stopped: () -> Boolean = { false }) {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val uri = Uri.parse("android.resource://${context.packageName}/${R.raw.bel}") // ding-dong
         val player = MediaPlayer()
         try {
             player.setAudioAttributes(sound)

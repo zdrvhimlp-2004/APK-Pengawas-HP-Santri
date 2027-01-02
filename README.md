@@ -293,7 +293,7 @@ diputar setelah aktif lagi. Pesan wajib balas baru mengunci setelah aktif lagi.
 
 ## Pesan ke HP santri
 
-Di menu **Layar & Lokasi** (web atau APK ustadz): bunyikan bel (makin keras), kirim teks yang dibacakan,
+Di menu **Layar & Lokasi** (web atau APK ustadz): bunyikan bel ding-dong (makin keras), kirim teks yang dibacakan,
 atau rekam suara maksimal 30 detik. Keras suaranya bisa diatur (0-100% dari volume alarm;
 0 = tanpa suara, hanya untuk pesan teks). Volume alarm diubah
 sementara lalu dikembalikan. Pesan yang tidak
